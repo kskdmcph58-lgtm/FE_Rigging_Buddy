@@ -43,17 +43,139 @@
   /* ---------- Class picker: tiers as wrapped rows on every touch width (the desktop table is 1280px wide
      and would scroll sideways under a finger) ---------- */
   dialog.app-dialog.profession-picker .profession-titlebar { padding: 16px; }
-  dialog.app-dialog.profession-picker .profession-scroll { padding: 4px 12px 12px; overflow-x: hidden; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-scroll { padding: 4px 12px 12px; overflow-x: hidden; }
   dialog.app-dialog.profession-picker .profession-footer { padding: 12px 16px; }
-  dialog.app-dialog.profession-picker .profession-table { min-width: 0; gap: 0; }
-  dialog.app-dialog.profession-picker .profession-tier { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--control-line); background: transparent; }
-  dialog.app-dialog.profession-picker .profession-tier:last-child { border-bottom: 0; }
-  dialog.app-dialog.profession-picker .profession-tier h3 { grid-column: 1 / -1; position: static; padding: 0 4px 8px; font-size: 18px; color: var(--text); background: transparent; }
-  dialog.app-dialog.profession-picker .profession-tier .profession-options { display: contents; }
-  dialog.app-dialog.profession-picker .profession-option { width: 100%; max-width: none; min-height: 96px; padding: 4px 0; justify-content: flex-start; gap: 6px; }
-  dialog.app-dialog.profession-picker .profession-option:is(:hover, [aria-pressed="true"]) { border-color: transparent; background: transparent; }
-  dialog.app-dialog.profession-picker .profession-icon { width: 50px; height: 50px; }
-  dialog.app-dialog.profession-picker .profession-option .profession-name { font-size: 16px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-table { min-width: 0; gap: 0; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-tier { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--control-line); background: transparent; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-tier:last-child { border-bottom: 0; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-tier h3 { grid-column: 1 / -1; position: static; padding: 0 4px 8px; font-size: 18px; color: var(--text); background: transparent; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-tier .profession-options { display: contents; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-option { width: 100%; max-width: none; min-height: 96px; padding: 4px 0; justify-content: flex-start; gap: 6px; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-option:is(:hover, [aria-pressed="true"]) { border-color: transparent; background: transparent; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-icon { width: 50px; height: 50px; }
+  dialog.app-dialog:is(.profession-picker,.better-dialog) .profession-option .profession-name { font-size: 16px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+}
+
+/* ---------- 其他选择 / 考试推荐 title tabs (sheetTabs in ui/profession-controls.js) ----------
+   The tabs are the sheet's top edge, as in the older iPad Safari: they stand on the sheet's body (the dialog box), outside
+   it, so the dialog keeps its size, rounded corners and inner layout, with nothing behind them. They sit just inside the
+   body's corners (--tab-radius). Each is a trapezoid with a rounded top,
+   each drawn as two halves skewed by the same angle so every tab slants alike whatever its width. Nothing is outlined:
+   the selected tab is in the body's own colour and in front, and its foot flares out into the body in two small concave
+   curves; it reaches 1px down over the body's top edge so no seam can open between them at any pixel ratio. The other tab is lower and in a recessed fill, tucked under it. The selected
+   tab shows the full title and takes the room left, the other its four-character name.
+   Selecting eases the widths and heights (MOTION.large, the standard curve) and the fills (MOTION.medium); a press
+   lightens at once and eases back; a covered sheet's tabs dim with it. --sheet-overhang lets the sheet's entrance and
+   exit (m-tab-sheet-in, animateMobilePickerClose) travel far enough to take the tabs off the screen too. */
+@media (width < 1750px) {
+  dialog.app-dialog.better-mobile.sheet-tabbed {
+    --tab-strip: 44px;
+    --tab-radius: 16px;
+    --tab-flare: 8px;
+    /* The selected tab's feet: an 8px fillet tangent to the body's top edge and to the tab's 15° side, so the side runs
+       into the body without a step. Filled in --surface-dialog (#1d3031, theme.css): an SVG cannot read the variable. */
+    --tab-foot-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8'%3E%3Cpath fill='%231d3031' d='M1.86 8A8 8 0 0 0 9.59 2.07L10 2.07V8Z'/%3E%3C/svg%3E") left bottom / 10px 8px no-repeat;
+    --tab-foot-right: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='8'%3E%3Cpath fill='%231d3031' d='M8.14 8A8 8 0 0 1 .41 2.07L0 2.07V8Z'/%3E%3C/svg%3E") right bottom / 10px 8px no-repeat;
+    --sheet-overhang: var(--tab-strip);
+    overflow: visible;
+  }
+  dialog.app-dialog.better-mobile.sheet-tabbed > header.has-tabs {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    z-index: 3;
+    display: flex;
+    height: var(--tab-strip);
+    padding: 0 var(--tab-radius);
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+    transition: filter var(--motion-base) var(--ease-standard);
+  }
+  dialog.app-dialog.better-mobile.sheet-tabbed.picker-stack-covered > header.has-tabs { filter: brightness(.25); }
+  dialog.app-dialog.better-mobile > header.has-tabs > :is(h2, .exam-mode-head) { display: none; }
+  dialog.app-dialog.better-mobile .sheet-tabs { display: flex; align-items: flex-end; align-self: stretch; flex: 1; min-width: 0; }
+  dialog.app-dialog.better-mobile .sheet-tab {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 0;
+    height: 34px;
+    margin: 0;
+    padding: 0 calc(var(--tab-flare) + 20px);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 15px/20px var(--font-ui);
+    text-align: center;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+    transition: flex-grow var(--motion-large) var(--ease-standard), height var(--motion-large) var(--ease-standard), color var(--motion-medium) var(--ease-standard);
+  }
+  /* The shapes overlap by 14px; each button also carries its flare room on both sides. */
+  dialog.app-dialog.better-mobile .sheet-tab + .sheet-tab { margin-left: calc(-14px - 2 * var(--tab-flare)); }
+  dialog.app-dialog.better-mobile .sheet-tab::before,
+  dialog.app-dialog.better-mobile .sheet-tab::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: -1;
+    background: #182b2c;
+    transition: background-color var(--motion-medium) var(--ease-standard);
+  }
+  dialog.app-dialog.better-mobile .sheet-tab::before { left: var(--tab-flare); right: 40%; border-radius: 9px 0 0 0; transform: skewX(-15deg); transform-origin: bottom left; }
+  dialog.app-dialog.better-mobile .sheet-tab::after { left: 40%; right: var(--tab-flare); border-radius: 0 9px 0 0; transform: skewX(15deg); transform-origin: bottom right; }
+  dialog.app-dialog.better-mobile .sheet-tab:is(:hover, :active, .touch-pressed) { background: transparent; color: var(--text); }
+  dialog.app-dialog.better-mobile .sheet-tab:is(:active, .touch-pressed):not([aria-selected="true"]):is(*)::before,
+  dialog.app-dialog.better-mobile .sheet-tab:is(:active, .touch-pressed):not([aria-selected="true"]):is(*)::after { background: #1f3536; transition-duration: 0s; }
+  /* The selected tab's foot flares into the body (--tab-foot-*). */
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="true"] {
+    z-index: 2;
+    flex-grow: 1;
+    height: 41px;
+    margin-bottom: -1px;
+    background:
+      var(--tab-foot-left),
+      var(--tab-foot-right);
+    color: var(--text);
+    font: 600 17px/24px var(--font-ui);
+  }
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="true"]:is(:hover, :active, .touch-pressed) {
+    background:
+      var(--tab-foot-left),
+      var(--tab-foot-right);
+  }
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="true"]::before,
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="true"]::after { background: var(--surface-dialog); }
+  dialog.app-dialog.better-mobile .sheet-tab > span { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="true"] > .sheet-tab-short,
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="false"] > .sheet-tab-full { display: none; }
+  /* :not([hidden]): this outranks the hidden rule in styles.css, so a view the tabs left must not match it. */
+  dialog.app-dialog.better-mobile .better-change:not([hidden]) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+  dialog.app-dialog.better-mobile .better-change > .profession-scroll { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+}
+/* Phones: room for the tabs above the sheet's highest point. */
+@media (width <= 600px) {
+  dialog.app-dialog.better-mobile.sheet-tabbed { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px - var(--tab-strip)); }
+}
+/* Wider (tablets, narrow windows): the sheet is centred below the tabs, and the footer follows the rounded bottom corners
+   the dialog no longer clips. */
+@media (width > 600px) and (width < 1750px) {
+  dialog.app-dialog.better-mobile.sheet-tabbed { --tab-radius: 18px; top: var(--tab-strip); max-height: calc(100dvh - 24px - var(--tab-strip)); }
+  dialog.app-dialog.better-mobile.sheet-tabbed > footer { border-radius: 0 0 17px 17px; }
+}
+@media (width < 1750px) and (prefers-reduced-motion: no-preference) {
+  dialog.app-dialog.better-mobile .sheet-tab > span { animation: motion-fade-in var(--motion-fast) ease-out; }
+}
+@media (width < 1750px) and (prefers-reduced-motion: reduce) {
+  dialog.app-dialog.better-mobile .sheet-tab, dialog.app-dialog.better-mobile .sheet-tab::before, dialog.app-dialog.better-mobile .sheet-tab::after, dialog.app-dialog.better-mobile.sheet-tabbed > header.has-tabs { transition: none; }
 }
 
 /* Phone widths: tool dialogs become bottom sheets. */
@@ -119,6 +241,7 @@
   dialog.app-dialog:is(.profession-picker,.ride-picker,.class-scope-dialog,.better-dialog,.expectation-dialog)[open] {
     animation: m-sheet-in 280ms cubic-bezier(.32,.72,0,1);
   }
+  dialog.app-dialog.better-mobile.sheet-tabbed[open] { animation-name: m-tab-sheet-in; }
 }
 
 /* Short landscape screens: dialogs stay centred and fit the height; their bodies scroll, footers stay put. */

@@ -39,8 +39,10 @@ function animateMobilePickerClose(dialog) {
     const duration = group?.duration ?? (sheet ? 220 : MOTION.medium);
     dialog.style.setProperty('--m-picker-exit-duration', `${duration}ms`);
     dialog.classList.add('m-picker-leaving');
+    // Tabs standing above a sheet (--sheet-overhang, mobile/dialogs.css) leave the screen with it.
+    const overhang = parseFloat(style.getPropertyValue('--sheet-overhang')) || 0;
     const animation = dialog.animate([from, {
-      transform: sheet ? `translateY(${group ? `${group.distance}px` : 'calc(100% + 24px)'})` : from.transform,
+      transform: sheet ? `translateY(${group ? `${group.distance + overhang}px` : `calc(100% + ${24 + overhang}px)`})` : from.transform,
       opacity: sheet ? 1 : 0
     }], {
       id: 'mobile-picker-exit', duration,

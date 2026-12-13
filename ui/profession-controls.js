@@ -153,16 +153,20 @@ function setupProfessionButton(id) {
 }
 
 // ids: the people the class is for; only classes every one of them may take are offered.
-function professionDialog(selected, mixed, clearable, onChoice, onClose, ids = [], stack = null, part3 = state.part3 === true) {
+// The class grid itself, also the 其他选择 sheet's 更改兵种 tab on phones.
+function professionTable(selected, mixed, ids, part3) {
   const data = window.PROFESSIONS;
+  const available = name => ids.length ? ids.every(id => window.RiggingActions.classAllowed(state, id, name, part3)) : part3 || !data.part3Only.has(name);
+  const option = name => `<button class="profession-option" data-class="${name}" aria-pressed="${!mixed && selected === name}"><span class="profession-icon"><img src="${imageSrc(`assets/classes/${data.icons[name]}.webp`)}" alt="" loading="lazy"></span><span class="profession-name">${name}</span></button>`;
+  const group = (title, cells, base = false) => `<section class="profession-tier ${base ? 'profession-base' : ''}"><h3>${title}</h3>${cells.map(names => `<div class="profession-options">${names.filter(available).map(option).join('')}</div>`).join('')}</section>`;
+  return `<div class="profession-scroll"><div class="profession-table">${group('基础职业', [data.base], true)}${data.rows.map((row, t) => row.flat().some(available) ? group(data.tiers[t], row) : '').join('')}</div></div>`;
+}
+function professionDialog(selected, mixed, clearable, onChoice, onClose, ids = [], stack = null, part3 = state.part3 === true) {
   const dialog = document.createElement('dialog');
   dialog.className = 'app-dialog profession-picker';
   animateMobilePickerClose(dialog);
   dialog.setAttribute('aria-labelledby', 'profession-title');
-  const available = name => ids.length ? ids.every(id => window.RiggingActions.classAllowed(state, id, name, part3)) : part3 || !data.part3Only.has(name);
-  const option = name => `<button class="profession-option" data-class="${name}" aria-pressed="${!mixed && selected === name}"><span class="profession-icon"><img src="${imageSrc(`assets/classes/${data.icons[name]}.webp`)}" alt="" loading="lazy"></span><span class="profession-name">${name}</span></button>`;
-  const group = (title, cells, base = false) => `<section class="profession-tier ${base ? 'profession-base' : ''}"><h3>${title}</h3>${cells.map(names => `<div class="profession-options">${names.filter(available).map(option).join('')}</div>`).join('')}</section>`;
-  dialog.innerHTML = `<div class="profession-titlebar"><h2 id="profession-title">更改兵种</h2></div><div class="profession-scroll"><div class="profession-table">${group('基础职业', [data.base], true)}${data.rows.map((row, t) => row.flat().some(available) ? group(data.tiers[t], row) : '').join('')}</div></div><div class="profession-footer">${clearable ? '<button data-class="">清除兵种</button>' : ''}<button data-dismiss>关闭</button></div>`;
+  dialog.innerHTML = `<div class="profession-titlebar"><h2 id="profession-title">更改兵种</h2></div>${professionTable(selected, mixed, ids, part3)}<div class="profession-footer">${clearable ? '<button data-class="">清除兵种</button>' : ''}<button data-dismiss>关闭</button></div>`;
   dialog.addEventListener('click', e => {
     const choice = e.target.closest('[data-class]');
     if (choice) {
@@ -275,16 +279,14 @@ function cardClassScopeDialog(subject, stack = null) {
     dialog.showModal();
   });
 }
-function openCardClass(anchor, start = 'profession') {
-  hideExpectationTip();
-  const card = cardClass(anchor);
-  if (!card) return;
+// The classes a card's picker offers: Part 3 ones only for a Part 3 forecast row (or any saved record in Part 3).
+const cardClassPart3 = card => state.part3 === true && (!card.queued || card.part3);
+/* After a class is picked for a card: its ride when it has one, then the scope, then the change is applied. Shared by the
+   card's class picker and the 其他选择 sheet's 更改兵种 tab; every step stacks on the given picker stack. */
+function cardClassFlow(anchor, card, stack, fromRide = false) {
   const { item } = card, id = item.id;
   const refocus = () => (anchor.isConnected ? anchor : null)?.focus({ preventScroll: true });
   let profession = card.profession, ride = card.ride;
-  const stack = createPickerStack();
-  // Started from the ride, backing out of the ride leaves the flow instead of opening the class list.
-  const fromRide = start === 'ride' && Boolean(rideKind(profession, id, card.part3));
   const finish = async (scope, reapplyProfession = false) => {
     await stack.closeAll();
     if (scope === 'once' || scope === 'later') {
@@ -314,15 +316,24 @@ function openCardClass(anchor, start = 'profession') {
       if (fromRide && !stack.closing) refocus();
     }, true, id, stack, card.part3);
   };
-  if (fromRide) showRide();
-  else {
-    professionDialog(profession, false, !item.seed, chosen => {
-      if (rideKind(chosen, id, card.part3) !== rideKind(profession, id, card.part3)) ride = rememberedRide(id, rideKind(chosen, id, card.part3), undefined, card.part3);
-      profession = chosen;
-      if (rideKind(profession, id, card.part3)) showRide();
-      else { ride = null; showScope(); }
-    }, () => { if (!stack.closing) refocus(); }, [id], stack, state.part3 === true && (!card.queued || card.part3));
-  }
+  const pick = chosen => {
+    if (rideKind(chosen, id, card.part3) !== rideKind(profession, id, card.part3)) ride = rememberedRide(id, rideKind(chosen, id, card.part3), undefined, card.part3);
+    profession = chosen;
+    if (rideKind(profession, id, card.part3)) showRide();
+    else { ride = null; showScope(); }
+  };
+  return { pick, showRide, refocus };
+}
+function openCardClass(anchor, start = 'profession') {
+  hideExpectationTip();
+  const card = cardClass(anchor);
+  if (!card) return;
+  const stack = createPickerStack();
+  // Started from the ride, backing out of the ride leaves the flow instead of opening the class list.
+  const fromRide = start === 'ride' && Boolean(rideKind(card.profession, card.item.id, card.part3));
+  const flow = cardClassFlow(anchor, card, stack, fromRide);
+  if (fromRide) flow.showRide();
+  else professionDialog(card.profession, false, !card.item.seed, flow.pick, () => { if (!stack.closing) flow.refocus(); }, [card.item.id], stack, cardClassPart3(card));
 }
 
 /* What a forecast row could get instead, grouped by class. Rides sit under their class, and the
@@ -447,7 +458,26 @@ function wireTierSlider(track, highest, getCap, setCap) {
     if (Math.max(0, Math.min(highest, next)) !== cap) setCap(next);
   });
 }
-function betterDialog(title, current, groups) {
+/* Phones (.better-mobile): the 其他选择 and 考试推荐 sheets title themselves with two tabs, like a browser's. The selected
+   tab shows the full title, the other a four-character name; the two never swap places. Desktop keeps its h2. */
+const sheetTabs = (tabs, active) => `<div class="sheet-tabs" role="tablist">${tabs.map(tab => `<button type="button" role="tab" class="sheet-tab" data-tab="${tab.id}" aria-selected="${tab.id === active}"><span class="sheet-tab-full">${tab.full}</span><span class="sheet-tab-short">${tab.short}</span></button>`).join('')}</div>`;
+function selectSheetTab(dialog, id) {
+  for (const tab of dialog.querySelectorAll('.sheet-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
+}
+/* A tab's content change: the sheet eases to its new height like any sheet resize (EXAM_RESIZE) while the new view fades
+   in (motion-fade-in's timing). Phones only; Reduce Motion and the desktop change at once. */
+function switchSheetView(dialog, change, shown) {
+  if (!dialog.classList.contains('better-mobile') || !motionAllowed()) { change(); return; }
+  const from = dialog.getBoundingClientRect().height;
+  dialog.getAnimations().forEach(animation => { if (animation.id === 'sheet-view') animation.cancel(); });
+  change();
+  const to = dialog.getBoundingClientRect().height;
+  if (Math.abs(to - from) > 1) dialog.animate([{ height: `${from}px` }, { height: `${to}px` }], { ...EXAM_RESIZE, id: 'sheet-view' });
+  for (const node of shown) node.animate([{ opacity: 0 }, {}], { duration: MOTION.base, easing: 'ease-out' });
+}
+/* change (phones): the 更改兵种 tab, { full: its title, table: the class grid's markup, start: stack => the card's class
+   flow (cardClassFlow) }. The grid is written on the first visit only, so opening costs nothing more. */
+function betterDialog(title, current, groups, change = null) {
   return new Promise(resolve => {
     const options = [];
     const icon = name => `<img src="${imageSrc(`assets/classes/${window.PROFESSIONS.icons[name]}.webp`)}" alt="" draggable="false">`;
@@ -508,7 +538,21 @@ function betterDialog(title, current, groups) {
     const stack = createPickerStack();
     stack.add(dialog);
     dialog.setAttribute('aria-labelledby', 'better-title');
-    dialog.innerHTML = `<header><h2 id="better-title">${title}</h2></header><div class="better-map">${root}<section class="better-side-others"><h3 class="better-caption">其他选择</h3><div class="better-branches"><div class="better-branch">${groups.map(unit).join('')}</div></div></section></div><footer class="better-actions"><button data-dismiss>关闭</button></footer>`;
+    const tabs = change ? sheetTabs([{ id: 'others', full: title, short: '其他选择' }, { id: 'change', full: change.full, short: '更改兵种' }], 'others') : '';
+    dialog.innerHTML = `<header${change ? ' class="has-tabs"' : ''}><h2 id="better-title">${title}</h2>${tabs}</header><div class="better-map">${root}<section class="better-side-others"><h3 class="better-caption">其他选择</h3><div class="better-branches"><div class="better-branch">${groups.map(unit).join('')}</div></div></section></div>${change ? '<div class="better-change" role="tabpanel" hidden></div>' : ''}<footer class="better-actions"><button data-dismiss>关闭</button></footer>`;
+    const map = dialog.querySelector('.better-map'), changePanel = dialog.querySelector('.better-change');
+    if (change) dialog.classList.add('sheet-tabbed');
+    let tab = 'others', changeFlow = null;
+    const showTab = id => {
+      if (id === tab || !changePanel) return;
+      tab = id;
+      switchSheetView(dialog, () => {
+        if (id === 'change' && !changePanel.firstChild) changePanel.innerHTML = change.table();
+        map.hidden = id !== 'others';
+        changePanel.hidden = id !== 'change';
+        selectSheetTab(dialog, id);
+      }, [id === 'change' ? changePanel : map]);
+    };
     let chosen;
     // Pointing at a class lights its line, its rides and the card around them.
     const light = index => {
@@ -668,6 +712,14 @@ function betterDialog(title, current, groups) {
       sheet.querySelector('.ride-row.current [data-heart], [data-heart], .ride-choice')?.focus({ preventScroll: true });
     };
     dialog.addEventListener('click', e => {
+      const tabButton = e.target.closest('.sheet-tab');
+      if (tabButton) { showTab(tabButton.dataset.tab); return; }
+      const classOption = changePanel && e.target.closest('.better-change [data-class]');
+      if (classOption) {
+        changePanel.querySelectorAll('[data-class]').forEach(button => button.setAttribute('aria-pressed', String(button === classOption)));
+        (changeFlow ||= change.start(stack)).pick(classOption.dataset.class || null);
+        return;
+      }
       const tapped = dialog.classList.contains('better-mobile') && !e.target.closest('.better-mobile-filter') && e.target.closest('[data-choice]');
       if (tapped) {
         const entry = dialog.querySelector(`.better-entry[data-choice="${tapped.dataset.choice}"]`);
@@ -699,6 +751,8 @@ function betterDialog(title, current, groups) {
     });
     // A window resize measures afresh: the kept size could otherwise exceed the new window.
     const relayout = () => {
+      // The desktop has no tabs: widening there brings 其他选择 back.
+      if (UI_MEDIA.wideRecordRow.matches) showTab('others');
       if (rideLines.size && UI_MEDIA.wideRecordRow.matches) for (const node of dialog.betterNodes) node.querySelectorAll('.better-entry[data-choice]').forEach(fillRides);
       unlockBetterSize(dialog); layoutBetter(dialog); lockBetterSize(dialog); layoutBetter(dialog);
     };
@@ -932,7 +986,12 @@ async function openBetterChoices(anchor) {
   if (!choices.length) { refocus(); return; }
   const groups = betterGroups(choices), current = { id: item.id, part3: row.part3 === true, cap: window.RiggingSeed.recommendCap(state, row.part3 === true), marked: Boolean(item.unlockedClasses?.length), unlockedOnly: window.RiggingSeed.recommendUnlockedOnly(state, item), unlocked: name => window.RiggingActions.classUnlocked(item, name), profession: row.profession, ride: row.ride, stats: row.stats, plus2: row.plus2, happy: row.happy === true };
   // The level in the title is written like LEVEL UP on the record page: its font, in gold.
-  const picked = await betterDialog(`<span class="better-level">${levelLabel(item, row.displayLevel)}</span> 的其他选择`, current, groups);
+  // 更改兵种 (phones): the card's own class flow, as its class cell would open it without the mark.
+  const classAnchor = anchor.dataset.character ? anchor : anchor.closest('[data-character]') || app.querySelector(`[data-character="${item.id}"][data-queue-index="${index}"]`);
+  const card = classAnchor && cardClass(classAnchor);
+  const level = `<span class="better-level">${levelLabel(item, row.displayLevel)}</span>`;
+  const change = card && { full: `${level} 更改兵种`, table: () => professionTable(card.profession, false, [item.id], cardClassPart3(card)), start: stack => cardClassFlow(classAnchor, card, stack) };
+  const picked = await betterDialog(`${level} 的其他选择`, current, groups, change);
   if (!picked) { refocus(); return; }
   // The user picked a ride and level, or 任意配属: then keep the one in use when it gives this result.
   const kind = rideKind(picked.profession, item.id, row.part3), rides = picked.outcome.rides, same = a => b => JSON.stringify(a) === JSON.stringify(b);
@@ -1210,10 +1269,12 @@ function examDialog(item, c, stats) {
     stack.add(dialog);
     dialog.setAttribute('aria-labelledby', 'exam-title');
     /* The 考试推荐 | 成长对比 switch sits where nothing was: the title bar's right end on the desktop; in the narrow layout the
-       right end of the header's last row (beside 未解锁), held there by a zero-height sticky strip so it stays when
-       已解锁's heading takes that row over. 成长对比 adds its own column and the 添加职业 button, both hidden until used. */
+       title bar itself is the switch, as two tabs (sheetTabs). 成长对比 adds its own column and the 添加职业 button, both
+       hidden until used. */
     const basisGroup = ranged ? `<div class="growth-basis" hidden><h3 class="better-caption">基准</h3>${growthSwitch('basis')}</div>` : '';
-    dialog.innerHTML = `<header><h2 id="exam-title">${c.name} 的考试推荐</h2>${growthSwitch('mode', 'exam-mode-head')}</header><div class="exam-map"><aside class="exam-side"><div class="exam-filters">${slider}${levelSlider}${basisGroup}</div>${picks}<h3 class="better-caption exam-collapse-caption"><button type="button" class="exam-collapse" aria-expanded="true" aria-controls="exam-locked-list">未解锁${chevron}</button></h3></aside><div class="exam-mode-float">${growthSwitch('mode')}</div><section class="exam-col exam-locked" id="exam-locked-list"></section><section class="exam-col exam-unlocked"></section><section class="growth-col" aria-label="成长对比" hidden></section></div><footer class="better-actions"><button type="button" data-growth-add hidden>添加职业</button><button data-dismiss>关闭</button></footer>`;
+    const tabs = sheetTabs([{ id: 'exam', full: `${c.name} 的考试推荐`, short: '考试推荐' }, { id: 'growth', full: `${c.name} 的成长对比`, short: '成长对比' }], 'exam');
+    dialog.classList.add('sheet-tabbed');
+    dialog.innerHTML = `<header class="has-tabs"><h2 id="exam-title">${c.name} 的考试推荐</h2>${growthSwitch('mode', 'exam-mode-head')}${tabs}</header><div class="exam-map"><aside class="exam-side"><div class="exam-filters">${slider}${levelSlider}${basisGroup}</div>${picks}<h3 class="better-caption exam-collapse-caption"><button type="button" class="exam-collapse" aria-expanded="true" aria-controls="exam-locked-list">未解锁${chevron}</button></h3></aside><section class="exam-col exam-locked" id="exam-locked-list"></section><section class="exam-col exam-unlocked"></section><section class="growth-col" aria-label="成长对比" hidden></section></div><footer class="better-actions"><button type="button" data-growth-add hidden>添加职业</button><button data-dismiss>关闭</button></footer>`;
     const track = dialog.querySelector('.tier-slider');
     const filter = () => {
       for (const box of dialog.querySelectorAll('.exam-node')) box.hidden = Number(box.dataset.tier) > cap;
@@ -1480,14 +1541,17 @@ function examDialog(item, c, stats) {
           basis = first ? { profession: first.profession, ride: first.ride } : null;
           picks = (item.unlockedClasses || []).filter(name => name !== basis?.profession && actions.classAllowed(state, item.id, name, part3)).map(name => ({ profession: name, ride: rideOf(name) }));
         }
-        dialog.classList.toggle('growth-mode', on);
-        dialog.querySelector('#exam-title').textContent = `${c.name} 的${on ? '成长对比' : '考试推荐'}`;
-        setSwitch('mode', mode);
-        col.hidden = !on; addButton.hidden = !on || !counted;
-        if (on) draw();
-        else { col.innerHTML = ''; dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = true; }); }
-        map.scrollTop = scrolls[mode];
-        syncCaptionTop();
+        switchSheetView(dialog, () => {
+          dialog.classList.toggle('growth-mode', on);
+          dialog.querySelector('#exam-title').textContent = `${c.name} 的${on ? '成长对比' : '考试推荐'}`;
+          setSwitch('mode', mode);
+          selectSheetTab(dialog, mode);
+          col.hidden = !on; addButton.hidden = !on || !counted;
+          if (on) draw();
+          else { col.innerHTML = ''; dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = true; }); }
+          map.scrollTop = scrolls[mode];
+          syncCaptionTop();
+        }, on ? [col] : [...dialog.querySelectorAll('.exam-col')]);
       };
       dialog.addEventListener('change', e => {
         const name = e.target.closest('[data-switch]')?.dataset.switch, value = e.target.dataset.value;
@@ -1501,6 +1565,8 @@ function examDialog(item, c, stats) {
       });
       const click = e => {
         if (e.target.closest('[data-switch]')) return true;
+        const tabButton = e.target.closest('.sheet-tab');
+        if (tabButton) { setMode(tabButton.dataset.tab); return true; }
         if (e.target.closest('[data-growth-add]')) { openAdd(); return true; }
         if (e.target.closest('[data-growth-change]')) { openChange(); return true; }
         const remove = e.target.closest('[data-growth-remove]'), promote = e.target.closest('[data-growth-basis]');
@@ -1593,9 +1659,7 @@ function examDialog(item, c, stats) {
     const syncCaptionTop = () => {
       if (dialog.classList.contains('better-mobile')) {
         map.style.setProperty('--exam-caption-top', `${side.offsetHeight + parseFloat(getComputedStyle(side).top) - lockedCaption.offsetHeight}px`);
-        // Where the header ends once stuck: the view switch's strip sticks there.
-        map.style.setProperty('--exam-side-bottom', `${side.offsetHeight + parseFloat(getComputedStyle(side).top)}px`);
-      } else { map.style.removeProperty('--exam-caption-top'); map.style.removeProperty('--exam-side-bottom'); }
+      } else map.style.removeProperty('--exam-caption-top');
       queueCaption();
     };
     const headerObserver = new ResizeObserver(syncCaptionTop);

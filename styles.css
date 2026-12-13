@@ -4922,6 +4922,9 @@ html[data-input-mode="keyboard"] .tier-slider:focus { box-shadow:0 0 0 2px var(-
 /* Touch comparison: one result at a time down the page, with its classes below.
    A class reveals its rides on tap, so no hover or floating boxes are needed. */
 .better-mobile-filter { display:none; }
+/* Title tabs and the 更改兵种 view: phones only (mobile/dialogs.css); a view the tabs hide stays out of the layout. */
+.sheet-tabs { display:none; }
+.better-dialog :is(.better-map,.better-change)[hidden] { display:none; }
 .better-mobile { width:min(520px,calc(100% - 24px)); max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); }
 .better-mobile>header { flex:none; }
 .better-mobile .better-map { display:block; min-width:0; padding:12px 16px 20px; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
@@ -5079,9 +5082,6 @@ html[data-input-mode="keyboard"] .wheel:focus { box-shadow:inset 0 0 0 2px var(-
    header's last row (beside 未解锁), above 已解锁's heading when that takes the row. */
 .exam-dialog header > .exam-mode-head { margin-block:-5px -4px; }
 .exam-dialog.better-mobile .exam-mode-head { display:none; }
-.exam-mode-float { display:none; }
-.exam-dialog.better-mobile .exam-mode-float { display:block; position:sticky; top:var(--exam-side-bottom,0px); z-index:4; height:0; }
-.exam-dialog.better-mobile .exam-mode-float > .route-segment { position:absolute; right:0; bottom:6px; }
 /* In 成长对比 the 阶级 filter, both 考试推荐 columns and 未解锁's fold give way; the fold's row keeps its height. */
 .exam-dialog.growth-mode :is(.tier-filter, .exam-col, [data-pick="tier"]) { display:none; }
 .exam-dialog.growth-mode .exam-collapse { visibility:hidden; }
@@ -5407,17 +5407,17 @@ img.ride-icon { display:block; flex:none; width:32px; height:32px; object-fit:co
 .profession-tier h3 { display:flex; align-items:center; margin:0; padding:10px; font:400 22.05px/1.4 var(--font-game); white-space:nowrap; color:var(--text); background:#ffffff03; }
 .profession-options { display:flex; flex-wrap:wrap; align-content:start; gap:2px; padding:3px; border-left:1px solid var(--control-line); }
 .profession-base .profession-options { grid-column:2; }
-.profession-picker .profession-option { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; width:calc((100% - 4px)/3); max-width:104px; min-width:0; min-height:0; padding:0; border:1px solid transparent; background:transparent; border-radius:8px; color:var(--text); }
+:is(.profession-picker,.better-change) .profession-option { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; width:calc((100% - 4px)/3); max-width:104px; min-width:0; min-height:0; padding:0; border:1px solid transparent; background:transparent; border-radius:8px; color:var(--text); }
 .profession-icon { position:relative; isolation:isolate; display:block; flex:none; width:clamp(40px,5.6dvh,64px); height:clamp(40px,5.6dvh,64px); }
 .profession-icon::before { content:''; position:absolute; inset:3.125%; z-index:-1; background:url("assets/ui/profession-equipped.webp?v=eec3637e42") center/100% 100% no-repeat; opacity:0; }
 .profession-option[aria-pressed="true"] .profession-icon::after { content:''; position:absolute; top:3.125%; left:3.125%; width:31.25%; height:31.25%; z-index:1; background:url("assets/ui/profession-equipped-mark.webp?v=68c97c40d9") center/contain no-repeat; pointer-events:none; }
 .profession-option img { display:block; width:100%; height:100%; object-fit:contain; }
 .profession-option .profession-name { font:clamp(13px,1.65dvh,16px)/1.4 var(--font-game); white-space:nowrap; }
-.profession-picker .profession-option:is(:hover,[aria-pressed="true"]) { background:transparent; border-color:transparent; }
+:is(.profession-picker,.better-change) .profession-option:is(:hover,[aria-pressed="true"]) { background:transparent; border-color:transparent; }
 .profession-option[aria-pressed="true"] .profession-icon::before,
 html[data-input-mode="mouse"] .profession-option:hover .profession-icon::before,
 html[data-input-mode="keyboard"] .profession-option:focus-visible .profession-icon::before { opacity:1; }
-.profession-picker .profession-option:focus-visible { outline:none; }
+:is(.profession-picker,.better-change) .profession-option:focus-visible { outline:none; }
 .profession-footer { display:flex; justify-content:flex-end; gap:12px; padding:10px 20px; flex:none; border-top:1px solid var(--control-line); }
 .profession-footer [data-class=""] { margin-right:auto; }
 @media(width > 600px) and (max-height:800px) {
