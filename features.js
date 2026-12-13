@@ -7,6 +7,18 @@ function retireDialog(dialog) {
   if (motionAllowed()) setTimeout(() => dialog.remove(), MOTION.fast + 40);
   else dialog.remove();
 }
+/* WebKit dates a dialog's CSS entrance from the last frame before the opening task, so a tap that spends longer
+   than the entrance building its dialog (其他选择 on a phone) shows it already in place. When an entrance starts
+   that far along, it plays again from its first frame; one that starts on time is left alone. */
+const DIALOG_ENTRANCES = new Set(['m-sheet-in', 'motion-dialog-in', 'motion-fade-in']);
+document.addEventListener('animationstart', e => {
+  if (!DIALOG_ENTRANCES.has(e.animationName)) return;
+  const dialog = e.target.closest?.('dialog');
+  if (!dialog) return;
+  for (const animation of dialog.getAnimations({ subtree: true })) {
+    if (animation.animationName === e.animationName && animation.currentTime > 50) animation.currentTime = 0;
+  }
+}, true);
 // Keep mobile sheets (pickers, card options, expectations) in the top layer until their exit finishes,
 // preserving their open layout.
 // Every exit (including native Escape) uses the same path; close callbacks still run exactly once.

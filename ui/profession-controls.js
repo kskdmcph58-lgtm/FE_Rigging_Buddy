@@ -692,7 +692,10 @@ function betterDialog(title, current, groups) {
        slider stays under the pointer while dragged. A filter remembered from before still opens at the size
        of everything, so the size is taken with all results first. */
     // Once locked, lay out again inside the lock, so opening and coming back to the top look the same.
-    if (track && (cap !== highest || unlockedOnly)) {
+    // Phones never lock (lockBetterSize): the layoutBetter above already shows the filtered list, and the
+    // full-size pass would only force layouts and fade ghost cards during the sheet's entrance.
+    if (dialog.classList.contains('better-mobile')) { /* laid out above */ }
+    else if (track && (cap !== highest || unlockedOnly)) {
       const keptCap = cap, keptScope = unlockedOnly;
       unlockedOnly = false; setCap(highest, false); layoutBetter(dialog);
       lockBetterSize(dialog); layoutBetter(dialog);
