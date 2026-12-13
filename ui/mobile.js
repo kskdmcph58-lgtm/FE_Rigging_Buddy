@@ -768,11 +768,19 @@
   const releaseCell = () => { pressedCell?.classList.remove('m-pressed'); pressedCell = null; };
   document.addEventListener('pointerup', releaseCell, true);
   document.addEventListener('pointercancel', releaseCell, true);
-  watch = new MutationObserver(schedule);
-  watch.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled', 'hidden'] });
+  /* A press only flips touch-pressed (app.js) or m-pressed (above), which nothing here reads; without this, every tap
+     on the board would cost a pass over it in the very frame that shows what the tap opened. */
+  const PRESS = new Set(['touch-pressed', 'm-pressed']);
+  const sameClasses = (a, b) => {
+    const rest = text => (text || '').split(/\s+/).filter(name => name && !PRESS.has(name)).sort().join(' ');
+    return rest(a) === rest(b);
+  };
+  const matters = records => records.some(record => record.type !== 'attributes' || record.attributeName !== 'class' || !sameClasses(record.oldValue, record.target.getAttribute('class')));
+  watch = new MutationObserver(records => { if (matters(records)) schedule(); });
+  watch.observe(app, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'disabled', 'hidden'] });
   // ui/summary.js swaps cards for stand-ins of the same size and back: nothing here depends on that, so those writes
   // do not cost a pass over the whole board. Writes made before still schedule one.
-  window.RiggingBoard = { quiet(run) { if (watch.takeRecords().length) schedule(); run(); watch.takeRecords(); } };
+  window.RiggingBoard = { quiet(run) { if (matters(watch.takeRecords())) schedule(); run(); watch.takeRecords(); } };
   // Search history on touch: WebKit never focuses a tapped button, so the search box's focusout (app.js) sees no
   // relatedTarget and hides the list before the tap's click lands. Keeping focus in the field lets the click through.
   const keepSearchFocus = event => {

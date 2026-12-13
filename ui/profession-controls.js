@@ -456,13 +456,28 @@ function betterDialog(title, current, groups) {
     const classLine = name => `<span class="better-class">${icon(name)}<span class="game-text">${name}</span></span>`;
     // One stats card per result; beside it a box listing each class that gives it, with that class's rides
     // under its name. Each class entry is its own choice; with a single class the card picks it too.
+    /* Phones hide the ride lines (.better-mobile) and ask for the ride in a sheet, so they are written only when a
+       class is tapped there, or when the window widens to the desktop layout. Their box is there from the start. */
+    const rideLines = new Map(), lazyRides = !UI_MEDIA.wideRecordRow.matches;
+    const fillRides = entry => {
+      const make = rideLines.get(entry.dataset.choice);
+      if (!make) return;
+      rideLines.delete(entry.dataset.choice);
+      entry.querySelector('.better-rides').innerHTML = make();
+    };
     const unit = result => {
       const rows = result.classes.map(entry => {
         options.push({ profession: entry.profession, outcome: { stats: result.stats, plus2: result.plus2, happy: result.happy, rides: entry.rides } });
         return { ...entry, index: options.length - 1, kind: rideKind(entry.profession, current.id, current.part3) };
       });
       const label = row => `${row.profession}${row.kind ? '，' + (anyRide(row.kind, row.rides, current.id, current.part3) ? '任意配属' : betterRideText(row.rides)) : ''}，提升 ${points(result)} 点：${result.stats.join('、')}`;
-      const entries = rows.map(row => `<div class="better-entry" data-choice="${row.index}"><button type="button" class="better-class-pick better-option" aria-label="${label(row)}">${classLine(row.profession)}</button>${row.kind ? `<span class="better-pick">选一个配属和友好LV</span><span class="better-rides">${betterRideLines(row.kind, row.rides, current.id, current.part3)}</span>` : ''}</div>`).join('');
+      const rides = row => {
+        const make = () => betterRideLines(row.kind, row.rides, current.id, current.part3);
+        if (!lazyRides) return make();
+        rideLines.set(String(row.index), make);
+        return '';
+      };
+      const entries = rows.map(row => `<div class="better-entry" data-choice="${row.index}"><button type="button" class="better-class-pick better-option" aria-label="${label(row)}">${classLine(row.profession)}</button>${row.kind ? `<span class="better-pick">选一个配属和友好LV</span><span class="better-rides">${rides(row)}</span>` : ''}</div>`).join('');
       return `<div class="better-node">${card(result, current, rows.length === 1 ? ` data-choice="${rows[0].index}"` : '')}<span class="better-ridebox">${entries}</span></div>`;
     };
     const kind = rideKind(current.profession, current.id, current.part3);
@@ -655,7 +670,9 @@ function betterDialog(title, current, groups) {
     dialog.addEventListener('click', e => {
       const tapped = dialog.classList.contains('better-mobile') && !e.target.closest('.better-mobile-filter') && e.target.closest('[data-choice]');
       if (tapped) {
-        const entry = dialog.querySelector(`.better-entry[data-choice="${tapped.dataset.choice}"]`), lines = [...entry.querySelectorAll('.better-ride[data-ride]')];
+        const entry = dialog.querySelector(`.better-entry[data-choice="${tapped.dataset.choice}"]`);
+        fillRides(entry);
+        const lines = [...entry.querySelectorAll('.better-ride[data-ride]')];
         // Any class with a ride to choose (凯伊线, 第三部, or someone's own ride) asks for it; only a class with none is taken at once.
         if (lines.some(line => line.dataset.ride)) rideSheet(entry);
         else choose(tapped.dataset.choice, null);
@@ -681,13 +698,19 @@ function betterDialog(title, current, groups) {
       if (e.target.closest('[data-dismiss]')) dialog.close();
     });
     // A window resize measures afresh: the kept size could otherwise exceed the new window.
-    const relayout = () => { unlockBetterSize(dialog); layoutBetter(dialog); lockBetterSize(dialog); layoutBetter(dialog); };
+    const relayout = () => {
+      if (rideLines.size && UI_MEDIA.wideRecordRow.matches) for (const node of dialog.betterNodes) node.querySelectorAll('.better-entry[data-choice]').forEach(fillRides);
+      unlockBetterSize(dialog); layoutBetter(dialog); lockBetterSize(dialog); layoutBetter(dialog);
+    };
     dialog.addEventListener('close', () => { window.removeEventListener('resize', relayout); retireDialog(dialog); resolve(chosen); }, { once: true });
     document.body.append(dialog);
-    dialog.showModal();
     dialog.betterNodes = [...dialog.querySelectorAll('.better-side-others .better-node')];
-    setCap(cap, false);
-    layoutBetter(dialog);
+    /* showModal lays the dialog out at once. The phone layout measures nothing, so it is filtered and stacked
+       first and that first layout covers only what shows; the desktop one measures, so it waits for the open dialog. */
+    const phone = !UI_MEDIA.wideRecordRow.matches;
+    if (phone) { setCap(cap, false); layoutBetter(dialog); }
+    dialog.showModal();
+    if (!phone) { setCap(cap, false); layoutBetter(dialog); }
     /* Filtering never shrinks the dialog: it keeps its opening size (or grows), so it does not jump and the
        slider stays under the pointer while dragged. A filter remembered from before still opens at the size
        of everything, so the size is taken with all results first. */
