@@ -41,16 +41,26 @@ function cardRatingMarkup(happy, id, index, queue) {
 /* A class name (or the 暂无兵种 placeholder) that would be cut short (or pushed off centre by its ⓘ mark) takes the room of the rating
    word: that card shows only the face. Measured with the word in place, so a wider card gets it back.
    Only what changes is written: a write marks the person's column as changed for the next redraw (takeJournalChanges). */
-function fitCardClasses(chips = app.querySelectorAll('.record-chip')) {
-  for (const chip of chips) {
+/* In the mobile shell, a class write made just before this (多选, 排序) is laid out by the shell's next pass (ui/mobile.js
+   update), not yet: measured now, the cards would be fitted to a layout that never shows. The shell then fits them
+   at the end of that pass instead (RiggingBoard.deferCardFit). */
+function fitCardClasses(chips) {
+  if (window.RiggingBoard?.deferCardFit(chips)) return;
+  fitCardsNow(chips || app.querySelectorAll('.record-chip'));
+}
+// Every write first, then every measurement, then the writes they decide: one layout for all the cards, not one each.
+function fitCardsNow(chips) {
+  chips = [...chips];
+  for (const chip of chips) if (chip.classList.contains('rating-face-only')) chip.classList.remove('rating-face-only');
+  const faceOnly = chips.map(chip => {
     const field = chip.querySelector(':scope>div>.profession-field'), text = field?.querySelector('.game-text, .profession-placeholder');
     const face = chip.querySelector('.rating-word .rating-icon');
-    if (chip.classList.contains('rating-face-only')) chip.classList.remove('rating-face-only');
-    if (!text || !face || !field.getBoundingClientRect().width) continue;
+    if (!text || !face || !field.getBoundingClientRect().width) return false;
     const before = getComputedStyle(field, '::before'), shrunk = field.classList.contains('better') && parseFloat(before.width) < parseFloat(before.flexBasis) - 0.5;
-    chip.classList.toggle('rating-face-only', text.scrollWidth > text.clientWidth + 0.5 || shrunk);
-  }
-  const marks = [...chips].flatMap(chip => [...chip.querySelectorAll('.hand-drawn-mark')]);
+    return text.scrollWidth > text.clientWidth + 0.5 || shrunk;
+  });
+  chips.forEach((chip, index) => { if (faceOnly[index]) chip.classList.add('rating-face-only'); });
+  const marks = chips.flatMap(chip => [...chip.querySelectorAll('.hand-drawn-mark')]);
   const paths = marks.map(handDrawnMarkPath);
   marks.forEach((mark, index) => { if (mark.firstElementChild.getAttribute('d') !== paths[index]) mark.firstElementChild.setAttribute('d', paths[index]); });
 }
@@ -67,17 +77,23 @@ function queueExamMarkup(row) {
 function handDrawnMarkPath(svg) {
   const chip = svg.parentElement, bounds = svg.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return '';
+  // The path is drawn in the card's own pixels. A card played back by finishRecordRail (ui/summary-rails.js) is
+  // translated and stretched while it moves: its screen boxes are scaled back. An unscaled card keeps the plain sums.
+  const size = getComputedStyle(svg), unit = ratio => Math.abs(ratio - 1) < 1e-3 || !Number.isFinite(ratio) ? 1 : ratio;
+  const sx = unit(bounds.width / parseFloat(size.width)), sy = unit(bounds.height / parseFloat(size.height));
+  const local = rect => ({ left: (rect.left - bounds.left) / sx, right: (rect.right - bounds.left) / sx, top: (rect.top - bounds.top) / sy, bottom: (rect.bottom - bounds.top) / sy });
+  const width = bounds.width / sx, height = bounds.height / sy;
   const name = chip.querySelector('.m-card-class, .profession-field > :is(.game-text,.profession-placeholder)');
   const range = document.createRange();
   range.selectNodeContents(name);
-  const text = range.getBoundingClientRect(), field = name.getBoundingClientRect();
-  const rate = chip.querySelector('.queue-exam-rate').getBoundingClientRect();
-  const left = Math.max(2, rate.left - bounds.left - 8), right = Math.min(bounds.width - 2, rate.right - bounds.left + 7);
-  const top = rate.top - bounds.top - 4, bottom = Math.min(bounds.height - 2, rate.bottom - bounds.top + 5);
+  const text = local(range.getBoundingClientRect()), field = local(name.getBoundingClientRect());
+  const rate = local(chip.querySelector('.queue-exam-rate').getBoundingClientRect());
+  const left = Math.max(2, rate.left - 8), right = Math.min(width - 2, rate.right + 7);
+  const top = rate.top - 4, bottom = Math.min(height - 2, rate.bottom + 5);
   const center = (left + right) / 2, middle = (top + bottom) / 2;
-  const start = Math.max(2, Math.max(text.left, field.left) - bounds.left - 2);
-  const end = Math.min(bounds.width - 2, Math.min(text.right, field.right) - bounds.left + 2);
-  const underline = field.bottom - bounds.top + 1, tip = (start + end) / 2;
+  const start = Math.max(2, Math.max(text.left, field.left) - 2);
+  const end = Math.min(width - 2, Math.min(text.right, field.right) + 2);
+  const underline = field.bottom + 1, tip = (start + end) / 2;
   const arrow = underline + 8;
   return `M${center + 3} ${bottom} C${left + 12} ${bottom + 1} ${left - 3} ${middle + 13} ${left} ${middle + 2}
     C${left + 1} ${top + 3} ${center - 12} ${top - 2} ${center + 1} ${top}

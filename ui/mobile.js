@@ -624,7 +624,30 @@
       });
     }
   }
+  /* Cards whose fit (ui/summary.js fitCardsNow) waits for this pass: 'all', a Set of cards, or null. A layout change
+     made here (board or list, width) refits every card even when nobody asked. */
+  let pendingFit = null, fitLayout = '', updating = false, quieting = false;
+  function deferCardFit(chips) {
+    if (updating || !media.matches) return false;
+    // A class write just made has not reached the observer yet: it decides whether a pass is coming.
+    if (!quieting && matters(watch.takeRecords())) schedule();
+    if (!frame) return false;
+    if (!chips) pendingFit = 'all';
+    else if (pendingFit !== 'all') { pendingFit ||= new Set(); for (const chip of chips) pendingFit.add(chip); }
+    return true;
+  }
+  function fitCards(layout) {
+    if (layout !== undefined && layout !== fitLayout) { fitLayout = layout; pendingFit = 'all'; }
+    if (!pendingFit) return;
+    const chips = pendingFit === 'all' ? app.querySelectorAll('.record-chip') : [...pendingFit].filter(chip => chip.isConnected);
+    pendingFit = null;
+    fitCardsNow(chips);
+  }
   function update() {
+    updating = true;
+    try { updateNow(); } finally { updating = false; }
+  }
+  function updateNow() {
     frame = 0;
     if (!media.matches) {
       clearStoryMotion();
@@ -634,6 +657,8 @@
       root.classList.remove('m-fit');
       // Out of the shell a card has the desktop's height again; the stand-ins follow (ui/summary.js).
       sizePendingCards();
+      fitLayout = '';
+      fitCards();
       return;
     }
     if (!onSummary()) { sortMode = false; settingsOpen = false; }
@@ -654,6 +679,13 @@
     watch?.takeRecords();
     // The board may stand somewhere new now (restored, or out of a list mode): the cards near it are drawn before paint.
     checkCards();
+    // Last, on the layout that will show: the rating word and the hand-drawn marks (ui/summary.js fitCardsNow). After
+    // the board's measurements, so its writes do not make them lay the page out again; its class writes are this
+    // pass's own too. The list modes hide the cards: what waits stays queued, and leaving them refits every card.
+    if (!onSummary()) { /* No cards. */ }
+    else if (app.matches('.m-sort-mode,.multi-select-mode')) fitLayout = '';
+    else fitCards([app.classList.contains('m-board'), innerWidth].join());
+    watch?.takeRecords();
   }
   /* The sort and multi-select lists put 初始等级 on the name's line. Every row is its own grid, so the name
      column takes the widest name's width in all of them, measured, and the levels start at one edge. */
@@ -780,7 +812,15 @@
   watch.observe(app, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'disabled', 'hidden'] });
   // ui/summary.js swaps cards for stand-ins of the same size and back: nothing here depends on that, so those writes
   // do not cost a pass over the whole board. Writes made before still schedule one.
-  window.RiggingBoard = { quiet(run) { if (matters(watch.takeRecords())) schedule(); run(); watch.takeRecords(); } };
+  window.RiggingBoard = {
+    quiet(run) {
+      if (matters(watch.takeRecords())) schedule();
+      quieting = true;
+      try { run(); } finally { quieting = false; }
+      watch.takeRecords();
+    },
+    deferCardFit
+  };
   // Search history on touch: WebKit never focuses a tapped button, so the search box's focusout (app.js) sees no
   // relatedTarget and hides the list before the tap's click lands. Keeping focus in the field lets the click through.
   const keepSearchFocus = event => {
