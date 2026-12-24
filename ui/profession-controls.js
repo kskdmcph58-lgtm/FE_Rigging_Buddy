@@ -840,13 +840,16 @@ function betterGhost(node, box, view, frame) {
   if (over || under) ghost.style.clipPath = `inset(${over}px 0 ${under}px)`;
   return ghost;
 }
+// Fewer cards can make the dialog shorter: ghosts show only inside the list as it was and as it is now.
+const roomLeft = (was, now) => ({ top: Math.max(was.top, now.top), bottom: Math.min(was.bottom, now.bottom) });
 function animateBetter(dialog, before) {
-  const view = dialog.querySelector('.better-map').getBoundingClientRect(), frame = ghostFrame(dialog);
-  // Ghosts of the cards that go: copies left where they were, fading out above the new layout.
-  const ghosts = [];
-  if (!reduceMotion()) for (const [node, box] of before) if (node.hidden && box.bottom > view.top && box.top < view.bottom) ghosts.push(betterGhost(node, box, view, frame));
+  const map = dialog.querySelector('.better-map'), was = map.getBoundingClientRect();
   layoutBetter(dialog);
   if (reduceMotion()) return;
+  // Ghosts of the cards that go: copies left where they were, fading out above the new layout.
+  const place = ghostFrame(dialog), ghosts = [];
+  const view = roomLeft(was, map.getBoundingClientRect());
+  for (const [node, box] of before) if (node.hidden && box.bottom > view.top && box.top < view.bottom) ghosts.push(betterGhost(node, box, view, place));
   dialog.append(...ghosts);
   for (const ghost of ghosts) ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], { ...BETTER_MOTION, duration: MOTION.base, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
   // A card kept from before may still be in motion: its new place is read without that.
@@ -1145,10 +1148,12 @@ function examAnimate(dialog, change, root = dialog) {
   // Cards out of view take their places at once.
   const near = box => box.bottom > frame.top && box.top < frame.bottom;
   const animations = [];
+  const place = ghostFrame(dialog), room = dialog.querySelector('.exam-map').getBoundingClientRect();
   const shown = new Map(cards().map(node => [node.dataset.key, node]));
   for (const [key, { node, box, view }] of before) {
-    if (shown.has(key) || box.bottom <= view.top || box.top >= view.bottom) continue;
-    const ghost = betterGhost(node, box, view, frame);
+    const seen = roomLeft(view, room);
+    if (shown.has(key) || box.bottom <= seen.top || box.top >= seen.bottom) continue;
+    const ghost = betterGhost(node, box, seen, place);
     dialog.append(ghost);
     const leaving = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], { ...BETTER_MOTION, duration: MOTION.base, fill: 'forwards' });
     leaving.finished.then(() => ghost.remove(), () => ghost.remove());
