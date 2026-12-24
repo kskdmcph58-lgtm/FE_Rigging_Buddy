@@ -45,6 +45,37 @@ window.RiggingSeed = (() => {
     };
   }
 
+  /* The classes and rides someone can have, grouped by growth: only the growth and the seed decide a level-up, and many
+     of them share one. The level only moves the class's level bonus, so a list serves every level between two steps. */
+  const choiceLists = new Map();
+  let levelSteps = null;
+  function growthGroups(state, c, id, { level, part3 }) {
+    levelSteps ||= [...new Set(Object.values(game.jobs).flatMap(job => (job.levelBonuses || []).map(row => row.from)))];
+    const step = levelSteps.filter(from => level >= from).length;
+    const key = `${id}|${c.id}|${step}|${part3 ? 1 : 0}|${!part3 && state.route === 'other' ? 1 : 0}`;
+    let list = choiceLists.get(key);
+    if (list) return list;
+    const catalog = window.PROFESSIONS, person = game.persons[id], groups = new Map();
+    // No class counts too (a stat with no personal growth then falls back to the base 30%), but only as the
+    // person's own base: 平民 or 贵族 by social status.
+    const names = catalog.names.filter(name => actions.classAllowed(state, c.id, name, part3));
+    const choices = [];
+    for (const profession of names) {
+      const jobId = jobs.get(profession);
+      if (!jobId) continue;
+      const kind = actions.rideKind(state, profession, c.id, part3);
+      const rides = [null, ...actions.rideOptions(state, kind, c.id, part3 === true).flatMap(ride => [1, 2, 3, 4, 5].map(level => ({ id: ride.id, level })))];
+      for (const ride of rides) {
+        const { growth, guarantee } = computeGrowth(state, c.id, { person, jobId, level, part3, ride }), same = growth.join();
+        if (!groups.has(same)) groups.set(same, { index: groups.size, event: { kind: 'level', growth, guarantee, room: new Array(9).fill(UNCAPPED), advanceBefore: 0 } });
+        choices.push({ profession, ride, group: groups.get(same).index });
+      }
+    }
+    list = { choices, events: [...groups.values()].map(group => group.event) };
+    if (choiceLists.size >= 60) choiceLists.delete(choiceLists.keys().next().value);
+    choiceLists.set(key, list);
+    return list;
+  }
   /* Every class and ride this row could have had, at the row's own seed. The seed, level and part fix
      the answer, so it is kept per row. Part 1-2 lets only 蕾达 (c017) become 舞者. */
   const choiceCache = new Map();
@@ -54,22 +85,9 @@ window.RiggingSeed = (() => {
     const key = `${id}|${row.seed}|${row.level}|${row.part3 ? 1 : 0}|${!row.part3 && state.route === 'other' ? 1 : 0}`;
     let list = choiceCache.get(key);
     if (list) return list;
-    const catalog = window.PROFESSIONS, person = game.persons[id];
-    // No class counts too (a stat with no personal growth then falls back to the base 30%), but only as the
-    // person's own base: 平民 or 贵族 by social status.
-    const names = catalog.names.filter(name => actions.classAllowed(state, c.id, name, row.part3));
-    list = [];
-    for (const profession of names) {
-      const jobId = jobs.get(profession);
-      if (!jobId) continue;
-      const kind = actions.rideKind(state, profession, c.id, row.part3);
-      const rides = [null, ...actions.rideOptions(state, kind, c.id, row.part3 === true).flatMap(ride => [1, 2, 3, 4, 5].map(level => ({ id: ride.id, level })))];
-      for (const ride of rides) {
-        const { growth, guarantee } = computeGrowth(state, c.id, { person, jobId, level: row.level, part3: row.part3, ride });
-        const result = engine.simulateLevel(row.seed, { kind: 'level', growth, guarantee, room: new Array(9).fill(UNCAPPED), advanceBefore: 0 });
-        list.push({ profession, ride, ...statsOf(result.gains) });
-      }
-    }
+    const { choices, events } = growthGroups(state, c, id, row);
+    const results = events.map(event => statsOf(engine.simulateLevel(row.seed, event).gains));
+    list = choices.map(({ profession, ride, group }) => ({ profession, ride, ...results[group] }));
     if (choiceCache.size >= 600) choiceCache.delete(choiceCache.keys().next().value);
     choiceCache.set(key, list);
     return list;
@@ -79,8 +97,17 @@ window.RiggingSeed = (() => {
   function betterChoices(state, item, c, row) {
     if (!ready() || row.status !== 'normal' || row.corrected) return [];
     const rule = model.ruleAt(item, model.nextSeq(item) + row.index), points = r => r.stats.length + r.plus2.length, base = points(row);
-    return rowChoices(state, c, row).map(choice => ({ ...choice, happy: model.evaluate(rule, choice.stats) === true }))
-      .filter(choice => points(choice) > base || (row.happy !== true && choice.happy));
+    // Choices with one growth share their stats list (rowChoices), so each result is judged once.
+    const verdicts = new Map(), better = [];
+    for (const choice of rowChoices(state, c, row)) {
+      let verdict = verdicts.get(choice.stats);
+      if (!verdict) {
+        const happy = model.evaluate(rule, choice.stats) === true;
+        verdicts.set(choice.stats, verdict = { happy, better: points(choice) > base || (row.happy !== true && happy) });
+      }
+      if (verdict.better) better.push({ ...choice, happy: verdict.happy });
+    }
+    return better;
   }
 
   // Class tier: 0 for 平民/贵族, then 初级 1 up to 神将 5.
@@ -145,13 +172,16 @@ window.RiggingSeed = (() => {
     for (const [n, row] of rows.entries()) {
       const choices = betterChoices(context, item, c, row);
       // 强烈推荐: the choices that raise the most points on this level, one or several.
-      const most = Math.max(...choices.map(points));
+      const most = Math.max(...choices.map(points)), gains = model.stats.map(stat => amount(row, stat)), changes = new Map();
       // row: what 成长对比 needs to grow any class on this level (its seed, real level, part) and what the forecast gives.
       levels.push({ level: row.displayLevel, row: { seed: row.seed, level: row.level, part3: row.part3, profession: row.profession, ride: row.ride,
-        gains: model.stats.map(stat => amount(row, stat)) }, options: choices.map(choice => {
-        const diff = model.stats.map(stat => amount(choice, stat) - amount(row, stat));
-        return { key: `${choice.profession}|${choice.ride?.id ?? ''}|${choice.ride?.level ?? 0}`, profession: choice.profession, ride: choice.ride, strong: points(choice) === most,
-          gain: diff.map(d => Math.max(0, d)), loss: diff.map(d => Math.max(0, -d)) };
+        gains }, options: choices.map(choice => {
+        let change = changes.get(choice.stats);
+        if (!change) {
+          const diff = model.stats.map((stat, i) => amount(choice, stat) - gains[i]);
+          changes.set(choice.stats, change = { strong: points(choice) === most, gain: diff.map(d => Math.max(0, d)), loss: diff.map(d => Math.max(0, -d)) });
+        }
+        return { key: `${choice.profession}|${choice.ride?.id ?? ''}|${choice.ride?.level ?? 0}`, profession: choice.profession, ride: choice.ride, ...change };
       }) });
       if (Date.now() - slice > 12) {
         onProgress?.({ ratio: (n + 1) / rows.length });
@@ -244,10 +274,15 @@ window.RiggingSeed = (() => {
     if (row.stats) event.gains = game.stats.map(stat => row.plus2?.includes(stat) ? 2 : row.stats.includes(stat) ? 1 : 0);
     return event;
   }
+  let statOrder = null; // where each of model.stats stands in the game data's order
   function statsOf(gains) {
-    const raised = name => gains[game.stats.indexOf(name)];
-    const stats = model.stats.filter(name => raised(name) > 0);
-    const plus2 = model.stats.filter(name => raised(name) > 1);
+    statOrder ||= model.stats.map(name => game.stats.indexOf(name));
+    const stats = [], plus2 = [];
+    model.stats.forEach((name, i) => {
+      const gain = gains[statOrder[i]];
+      if (gain > 0) stats.push(name);
+      if (gain > 1) plus2.push(name);
+    });
     return { stats, plus2 };
   }
 

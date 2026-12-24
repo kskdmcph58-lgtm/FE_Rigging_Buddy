@@ -5069,8 +5069,8 @@ html[data-input-mode="keyboard"] .wheel:focus { box-shadow:inset 0 0 0 2px var(-
 .exam-dialog.better-mobile .exam-col + .exam-col { margin-top:16px; }
 .exam-dialog.better-mobile.exam-locked-collapsed .exam-unlocked { margin-top:4px; }
 .exam-dialog.better-mobile .exam-nodes { display:grid; gap:12px; }
-/* More than the tallest narrow screen shows (deferFarCards). */
-.exam-dialog.better-mobile.exam-far-cards .exam-node:nth-child(n+16) { display:none; }
+/* Not laid out yet (deferFarCards). */
+.exam-dialog.better-mobile .exam-node.exam-far { display:none; }
 .exam-dialog.better-mobile .exam-node { display:flex; align-items:flex-start; gap:6px; width:100%; }
 .exam-dialog.better-mobile .exam-node .better-card { flex:none; width:188px; }
 .exam-dialog.better-mobile .exam-node .better-ridebox { flex:1; max-width:none; min-width:0; padding:6px 8px; }
