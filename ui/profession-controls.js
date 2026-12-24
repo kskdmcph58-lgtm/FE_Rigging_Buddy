@@ -1070,8 +1070,11 @@ function examMiniStats(entry) {
     return `<span class="mini-stat ${gain ? 'active more' : loss ? 'less' : ''}" style="--row:${i < 5 ? i + 1 : i - 3};--col:${i < 5 ? 1 : 2}"><span>${stat}</span><b>${text}</b></span>`;
   }).join('')}</span>`;
 }
-// Puts a list's cards in order, moving only the ones out of place.
+// Puts a list's cards in order. A long list moves only the ones out of place; a short one puts them all back, since Chrome
+// can lose the click area of cards left in place while others come and go.
 function placeCards(box, cards) {
+  if (box.children.length === cards.length && cards.every((card, i) => card === box.children[i])) return;
+  if (cards.length <= 15) { box.replaceChildren(...cards); return; }
   const stay = new Set(cards);
   for (const card of [...box.children]) if (!stay.has(card)) card.remove();
   let next = box.firstElementChild;
@@ -1546,12 +1549,11 @@ function examDialog(item, c, stats) {
         return list;
       };
       const showBasis = on => dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = !on; });
-      // While the same cards stay in the same order they only take their new figures; any other change writes the list anew
-      // (Chrome can lose the click area of a card kept while its neighbours come and go).
+      // The same cards in the same order only take their new figures; any other change writes the list anew.
       const written = new WeakMap();
       const fill = (box, list) => {
         const old = [...box.children], same = old.length === list.length && old.every((card, i) => card.dataset.key === list[i].key);
-        const cards = list.map((next, i) => {
+        placeCards(box, list.map((next, i) => {
           let card = same ? old[i] : null;
           const was = card && written.get(card);
           if (was?.box !== next.box) {
@@ -1560,8 +1562,7 @@ function examDialog(item, c, stats) {
           card.setAttribute('aria-label', next.label);
           written.set(card, next);
           return card;
-        });
-        if (!same || cards.some((card, i) => card !== old[i])) box.replaceChildren(...cards);
+        }));
       };
       const draw = () => {
         drawn = true;
