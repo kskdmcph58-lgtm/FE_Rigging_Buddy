@@ -132,6 +132,10 @@
   }
   dialog.app-dialog.better-mobile .sheet-tab::before { left: var(--tab-flare); right: 40%; border-radius: 9px 0 0 0; transform: skewX(-15deg); transform-origin: bottom left; }
   dialog.app-dialog.better-mobile .sheet-tab::after { left: 40%; right: var(--tab-flare); border-radius: 0 9px 0 0; transform: skewX(15deg); transform-origin: bottom right; }
+  /* The recessed fill reaches 1px over the body too: on a fractional sheet height Safari shows a line of the scrolling
+     cards there. */
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="false"]::before,
+  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="false"]::after { bottom: -1px; }
   dialog.app-dialog.better-mobile .sheet-tab:is(:hover, :active, .touch-pressed) { background: transparent; color: var(--text); }
   dialog.app-dialog.better-mobile .sheet-tab:is(:active, .touch-pressed):not([aria-selected="true"]):is(*)::before,
   dialog.app-dialog.better-mobile .sheet-tab:is(:active, .touch-pressed):not([aria-selected="true"]):is(*)::after { background: #1f3536; transition-duration: 0s; }
