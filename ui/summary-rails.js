@@ -4,7 +4,9 @@
 const expandedJournals = new Set();
 // How many forecast rows each person's list has asked for. Display only, never saved.
 const forecastLengths = new Map();
-const FORECAST_BATCH = 30;
+const FORECAST_STEP = { board: 10, rail: 30 };
+// A list scrolled away from its last marked card comes back after this long.
+const RECORD_RETURN = 5000;
 let recordReturnPosition = null;
 const recordRails = new WeakMap();
 // The mobile shell lays each person out as a vertical column, so touch tablets wider than 600px leave the rail too.
@@ -12,6 +14,18 @@ const desktopRecords = { get matches() { return UI_MEDIA.desktopRecordRail.match
 function compactRecords(item) {
   const records = M.live(item);
   return Boolean(item.seed) || records.length > 5 || records.filter(r => r.status !== 'normal').length >= 2;
+}
+function lastMarkedCard(rail) {
+  return [...rail.querySelectorAll('.record-chip')].findLast(chip => chip.matches('.upgraded,.skipped'));
+}
+// No row follows the ones shown: fewer came than were asked for, or the next would pass LV 99.
+function forecastEnded(id, count) {
+  const item = state.roster.find(entry => entry.id === id);
+  return !item || !count || count < (forecastLengths.get(id) || 0) || window.RiggingSeed.rowDisplayLevel(item, count) > 99;
+}
+function growForecast(id, count, step) {
+  forecastLengths.set(id, count + step);
+  renderSummary();
 }
 function railState(rail) {
   if (!recordRails.has(rail)) recordRails.set(rail, { frame: 0, timer: 0, signature: '', initialized: false, step: 0 });
@@ -43,8 +57,8 @@ function moveRail(rail, target, duration = 120) {
 }
 function defaultRailPosition(rail) {
   // The last marked card sits at the left edge; with no marks the rail starts at the beginning.
-  const marks = [...rail.querySelectorAll('.record-chip')].map(chip => chip.matches('.upgraded,.skipped'));
-  return Math.max(0, marks.lastIndexOf(true)) * (parseFloat(rail.style.getPropertyValue('--chip-width')) + 10);
+  const marked = [...rail.querySelectorAll('.record-chip')].indexOf(lastMarkedCard(rail));
+  return Math.max(0, marked) * (parseFloat(rail.style.getPropertyValue('--chip-width')) + 10);
 }
 function autoPositionRail(rail, duration = 120) {
   const status = railState(rail);
@@ -66,13 +80,13 @@ function autoPositionRail(rail, duration = 120) {
 function scheduleRecordReturn(rail) {
   const status = railState(rail);
   clearTimeout(status.returnTimer);
-  status.returnUntil = performance.now() + 5000;
+  status.returnUntil = performance.now() + RECORD_RETURN;
   status.returnTimer = setTimeout(() => {
     if (!rail.isConnected) return;
     status.returnUntil = 0;
     status.autoUntil = 0;
     autoPositionRail(rail);
-  }, 5000);
+  }, RECORD_RETURN);
 }
 function finishRecordRail(rail, duration = 120) {
   const status = railState(rail);
@@ -184,8 +198,7 @@ function extendForecast(rail) {
   if (!UI_MEDIA.wideRecordRow.matches || page !== 'summary' || !journal?.classList.contains('has-record-rail')) return;
   if (rail.getAnimations().length) return;
   const rows = rail.querySelectorAll('.queue-row'), id = journal.dataset.sortId;
-  // Fewer rows than requested means the sequence ended at the level cap.
-  if (!rows.length || rows.length < (forecastLengths.get(id) || 0)) return;
+  if (forecastEnded(id, rows.length)) return;
   let ahead;
   if (journal.classList.contains('records-expanded')) {
     // The opening animation is still short at this point, so measure against the final height.
@@ -196,9 +209,8 @@ function extendForecast(rail) {
     ahead = (last.right - box.right) / box.width / 2;
   }
   if (ahead >= 1) return;
-  forecastLengths.set(id, rows.length + FORECAST_BATCH);
   status.extending = true;
-  renderSummary();
+  growForecast(id, rows.length, FORECAST_STEP.rail);
   refreshRecordRails();
 }
 // Opening needs only five rows from the anchor; the rest follow once the animation has finished.
@@ -206,9 +218,8 @@ function fillExpandedForecast(rail, topRow) {
   const rows = rail.querySelectorAll('.queue-row'), status = railState(rail);
   const missing = Number(rail.style.getPropertyValue('--record-columns')) * (topRow + 5) - rail.querySelectorAll('.record-chip').length;
   if (!rows.length || missing <= 0) return;
-  forecastLengths.set(rail.closest('.journal').dataset.sortId, rows.length + missing);
   status.extending = true;
-  renderSummary();
+  growForecast(rail.closest('.journal').dataset.sortId, rows.length, missing);
   refreshRecordRails();
 }
 function scheduleForecastCheck(rail) {
