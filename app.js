@@ -91,6 +91,7 @@ const persistence = window.RiggingPersistence.create({
   getStorage: () => localStorage,
   serialize: serializeSlot,
   shared: sharedTemplates,
+  isGone: () => slots.isGone(activeSlot),
   onIssue: setStorageIssue,
   onSaved(previous, serialized) {
     if (slotIndex) try { slots.touch(activeSlot, visibleRoster().length); slotIndex = slots.readIndex(); } catch { /* Only the manager's row details. */ }
@@ -415,9 +416,9 @@ function switchSlot(id, { dropCurrent = false } = {}) {
   try {
     raw = localStorage.getItem(slots.keyOf(id));
     data = validate(raw ? JSON.parse(raw) : JSON.parse(emptySlotText()));
-  } catch { notify(`「${target.name}」无法读取，未切换`); return false; }
+  } catch { if (!dropCurrent) notify(`「${target.name}」无法读取，未切换`); return false; }
   closeTransientUi();
-  if (!dropCurrent) {
+  if (!dropCurrent && !slots.isGone(activeSlot)) {
     settleInlineEdit();
     if (page === 'record') { activeRecord = null; page = 'summary'; }
     rememberRecordDraft();
@@ -1442,7 +1443,7 @@ function readRecordDraft() {
 readRecordDraft();
 function writeRecordDraft() {
   try {
-    if (heldRecordDraft) localStorage.setItem(recordDraftKey(), JSON.stringify(heldRecordDraft));
+    if (heldRecordDraft) { if (!slots.isGone(activeSlot)) localStorage.setItem(recordDraftKey(), JSON.stringify(heldRecordDraft)); }
     else localStorage.removeItem(recordDraftKey());
   } catch { /* The input still lives in this page. */ }
 }
@@ -1584,12 +1585,15 @@ app.addEventListener('change', e => {
 });
 // Pages of this site follow each other: a save in one is taken up by the others. It waits while this page is
 // mid-gesture, in a dialog or typing, so nothing it holds goes stale, and applies on the next calm moment.
+// A deleted slot does not wait for typing or a dialog, only for a sort drag to end: what is unfinished goes with it.
 let followedSave = null, followedTemplates = null, followedIndex = false;
 function followBusy() {
   return Boolean(mouseSort || touchSort || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select,[contenteditable]'));
 }
 function applyFollowedSave() {
-  if ((followedSave === null && followedTemplates === null && !followedIndex) || (!document.hidden && followBusy())) return;
+  if (followedSave === null && followedTemplates === null && !followedIndex) return;
+  const gone = followedIndex && slots.isGone(activeSlot);
+  if (!document.hidden && (gone ? mouseSort || touchSort : followBusy())) return;
   if (followedIndex) { followedIndex = false; if (followSlotIndex()) return; }
   if (followedTemplates !== null) { followedTemplates = null; followSharedTemplates(); }
   if (followedSave === null) return;
@@ -1617,16 +1621,19 @@ function followSharedTemplates() {
   if (JSON.stringify(state.expectationTemplates || []) === JSON.stringify(list)) return;
   if (list.length) state.expectationTemplates = list; else delete state.expectationTemplates;
 }
-/* Another page changed the slot list. If it deleted this page's slot, this page moves to the slot used last
-   (without saving: the slot is gone) and says so; otherwise only the names shown are refreshed. */
+/* Another page changed the slot list. If it deleted this page's slot, this page moves to the slot used last, or
+   the first other one that can be read (without saving: the slot is gone, and without a notice); otherwise only
+   the names shown are refreshed. */
 function followSlotIndex() {
   slotIndex = slots.readIndex();
   document.dispatchEvent(new Event('rigging-slots'));
-  if (slotList().some(slot => slot.id === activeSlot)) { refreshSlotLabels(); return false; }
-  const gone = activeSlot, next = slotIndex?.last || slotList()[0].id;
-  if (!switchSlot(next, { dropCurrent: true })) return false;
+  // An index that cannot be read does not mean the slot was deleted.
+  if (!slots.isGone(activeSlot)) { refreshSlotLabels(); return false; }
+  const gone = activeSlot, last = slotIndex?.last;
+  const next = [...slotList()].sort((a, b) => (b.id === last) - (a.id === last));
+  // No other slot can be read: this page keeps its data on screen, unsaved, and offers the backup.
+  if (!next.some(slot => switchSlot(slot.id, { dropCurrent: true }))) { setStorageIssue('write'); return true; }
   try { localStorage.removeItem(slots.keyOf(gone)); localStorage.removeItem(slots.draftKeyOf(gone)); } catch { /* Already gone. */ }
-  notify(`此存档已在其他页面删除，已切换到 ${activeSlotEntry().name}`);
   return true;
 }
 window.addEventListener('storage', e => {
