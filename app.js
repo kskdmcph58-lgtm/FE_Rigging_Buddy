@@ -321,6 +321,11 @@ function notify(text) {
   const notice = document.querySelector('#notice');
   notice.classList.remove('is-leaving');
   notice.textContent = text;
+  // An open dialog is in the top layer, above any z-index: the message joins it there.
+  if (notice.showPopover) {
+    notice.popover = null;
+    if (text && document.querySelector('dialog[open]')) { notice.popover = 'manual'; notice.showPopover(); }
+  }
   if (text) dismissNoticeAfter(4000);
 }
 function dismissNoticeAfter(delay) {

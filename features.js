@@ -134,13 +134,14 @@ function captureList(withChips = true) {
   return entries;
 }
 function listRectVisible(rect) { return rect.bottom > 0 && rect.top < innerHeight; }
-function fadeOutRemoved(entry, host) {
+function fadeOutRemoved(entry, host, clip = 'none') {
   const ghost = entry.node.cloneNode(true);
   // A plain visual copy: nothing in it can be found, focused or clicked.
   ['data-sort-id', 'data-edit', 'data-index', 'tabindex', 'aria-label'].forEach(name => ghost.removeAttribute(name));
   ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true; ghost.classList.add('list-ghost');
   ghost.style.left = `${entry.rect.left}px`; ghost.style.top = `${entry.rect.top}px`;
   ghost.style.width = `${entry.rect.width}px`; ghost.style.height = `${entry.rect.height}px`;
+  ghost.style.clipPath = clip;
   host.append(ghost);
   ghost.animate({ opacity: [1, 0] }, { duration: MOTION.base, easing: 'ease-out', fill: 'forwards' }).onfinish = () => ghost.remove();
 }
@@ -174,11 +175,13 @@ function playListChange(before, { chips = true, settleIds = [] } = {}) {
   before.forEach((entry, key) => {
     if (after.has(key) || !listRectVisible(entry.rect)) return;
     // A departing row already carries its cards, and a card scrolled partly out of its rail would overflow.
+    let clip;
     if (entry.rowKey) {
-      const rail = entry.railRect;
-      if (!after.has(entry.rowKey) || entry.rect.left < rail.left - 1 || entry.rect.right > rail.right + 1) return;
+      const rail = entry.railRect, over = Math.max(0, rail.top - entry.rect.top), under = Math.max(0, entry.rect.bottom - rail.bottom);
+      if (!after.has(entry.rowKey) || entry.rect.left < rail.left - 1 || entry.rect.right > rail.right + 1 || over + under >= entry.rect.height) return;
+      if (over > 1 || under > 1) clip = `inset(${over}px 0 ${under}px)`;
     }
-    fadeOutRemoved(entry, host);
+    fadeOutRemoved(entry, host, clip);
   });
 }
 function animateListChange(change) {
