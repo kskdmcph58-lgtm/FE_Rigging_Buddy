@@ -1095,10 +1095,12 @@ function examAnimate(dialog, change, root = dialog) {
   for (const node of root.querySelectorAll('.exam-node')) if (!node.hidden) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
   change();
   if (reduceMotion()) return;
+  // Cards out of the dialog's view take their places at once: a long list would otherwise put dozens of layers in motion.
+  const near = box => box.bottom > frame.top && box.top < frame.bottom;
   const animations = [];
   const shown = new Map([...root.querySelectorAll('.exam-node')].filter(node => !node.hidden).map(node => [node.dataset.key, node]));
   for (const [key, { node, box }] of before) {
-    if (shown.has(key)) continue;
+    if (shown.has(key) || !near(box)) continue;
     const ghost = node.cloneNode(true);
     ghost.removeAttribute('hidden');
     ghost.classList.add('better-ghost');
@@ -1108,8 +1110,11 @@ function examAnimate(dialog, change, root = dialog) {
     leaving.finished.then(() => ghost.remove(), () => ghost.remove());
     animations.push(leaving);
   }
+  // A card kept from before may still be in motion: its new place is read without that.
+  for (const [key, node] of shown) if (before.get(key)?.node === node) node.getAnimations().forEach(animation => animation.cancel());
   for (const [key, node] of shown) {
     const old = before.get(key)?.box, now = node.getBoundingClientRect();
+    if (!near(now) && !(old && near(old))) continue;
     if (!old) animations.push(node.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], BETTER_MOTION));
     else if (Math.abs(old.left - now.left) > .5 || Math.abs(old.top - now.top) > .5) animations.push(node.animate([{ transform: `translate(${old.left - now.left}px, ${old.top - now.top}px)` }, { transform: 'none' }], BETTER_MOTION));
   }
@@ -1274,9 +1279,30 @@ function examDialog(item, c, stats) {
       return `<div class="better-node exam-node" data-tier="${entry.tier}" data-key="${entry.key}" role="group" aria-label="${words(entry)}"><span class="better-card"><span class="exam-gain"><b>+${entry.gainTotal}</b>${entry.lossTotal ? `<small>−${entry.lossTotal}</small>` : ''}</span>${examMiniStats(entry)}</span><span class="better-ridebox"><span class="better-entry">${classRow(entry.profession)}${entry.kind ? `<span class="better-rides">${examRideLines(entry.kind, entry.rides, item.id, stats.part3)}</span>` : ''}<span class="exam-count">共推荐 ${entry.count} 次<br>强烈推荐 ${entry.strong} 次</span>${toggle}</span></span></div>`;
     };
     const column = unlocked => {
-      const list = entries.filter(entry => actions.classUnlocked(item, entry.profession) === unlocked);
       const none = !counted && !unlocked ? '没有可以统计的预测' : unlocked ? '没有已解锁的职业' : '没有未解锁的职业';
-      return `<h3 class="better-caption">${unlocked ? '已解锁' : '未解锁'}</h3><div class="exam-nodes">${list.map(entry => node(entry, unlocked)).join('')}</div><p class="better-none exam-none" hidden>${none}</p>`;
+      return `<h3 class="better-caption">${unlocked ? '已解锁' : '未解锁'}</h3><div class="exam-nodes"></div><p class="better-none exam-none" hidden>${none}</p>`;
+    };
+    // Puts a column's cards in order and keeps the ones whose content stays, so marking one class does not lay out the rest again.
+    const cardMarkup = new WeakMap();
+    const fillColumn = unlocked => {
+      const box = dialog.querySelector(`${unlocked ? '.exam-unlocked' : '.exam-locked'} > .exam-nodes`);
+      const kept = new Map([...box.children].map(card => [cardMarkup.get(card), card]));
+      const markup = entries.filter(entry => actions.classUnlocked(item, entry.profession) === unlocked).map(entry => node(entry, unlocked));
+      const fresh = document.createElement('template');
+      fresh.innerHTML = markup.filter(html => !kept.has(html)).join('');
+      const made = [...fresh.content.children];
+      const cards = markup.map(html => {
+        const card = kept.get(html) || made.shift();
+        kept.delete(html);
+        cardMarkup.set(card, html);
+        return card;
+      });
+      kept.forEach(card => card.remove());
+      let next = box.firstElementChild;
+      for (const card of cards) {
+        if (card === next) next = next.nextElementSibling;
+        else box.insertBefore(card, next);
+      }
     };
     // The tier filter shows when the full range spans two tiers or more, so a level change never removes it.
     const filterable = counted && new Set([...new Set(stats.levels.flatMap(({ options }) => options.map(option => option.profession)))].map(seed.classTier)).size > 1;
@@ -1305,7 +1331,7 @@ function examDialog(item, c, stats) {
     const basisGroup = ranged ? `<div class="growth-basis" hidden><h3 class="better-caption">基准</h3>${growthSwitch('basis')}</div>` : '';
     const tabs = sheetTabs([{ id: 'exam', full: `${c.name} 的考试推荐`, short: '考试推荐' }, { id: 'growth', full: `${c.name} 的成长对比`, short: '成长对比' }], 'exam');
     dialog.classList.add('sheet-tabbed');
-    dialog.innerHTML = `<header class="has-tabs"><h2 id="exam-title">${c.name} 的考试推荐</h2>${growthSwitch('mode', 'exam-mode-head')}${tabs}</header><div class="exam-map"><aside class="exam-side"><div class="exam-filters">${slider}${levelSlider}${basisGroup}</div>${picks}<h3 class="better-caption exam-collapse-caption"><button type="button" class="exam-collapse" aria-expanded="true" aria-controls="exam-locked-list">未解锁${chevron}</button></h3></aside><section class="exam-col exam-locked" id="exam-locked-list"></section><section class="exam-col exam-unlocked"></section><section class="growth-col" aria-label="成长对比" hidden></section></div><footer class="better-actions"><button type="button" data-growth-add hidden>添加职业</button><button data-dismiss>关闭</button></footer>`;
+    dialog.innerHTML = `<header class="has-tabs"><h2 id="exam-title">${c.name} 的考试推荐</h2>${growthSwitch('mode', 'exam-mode-head')}${tabs}</header><div class="exam-map"><aside class="exam-side"><div class="exam-filters">${slider}${levelSlider}${basisGroup}</div>${picks}<h3 class="better-caption exam-collapse-caption"><button type="button" class="exam-collapse" aria-expanded="true" aria-controls="exam-locked-list">未解锁${chevron}</button></h3></aside><section class="exam-col exam-locked" id="exam-locked-list">${column(false)}</section><section class="exam-col exam-unlocked">${column(true)}</section><section class="growth-col" aria-label="成长对比" hidden></section></div><footer class="better-actions"><button type="button" data-growth-add hidden>添加职业</button><button data-dismiss>关闭</button></footer>`;
     const track = dialog.querySelector('.tier-slider');
     const filter = () => {
       for (const box of dialog.querySelectorAll('.exam-node')) box.hidden = Number(box.dataset.tier) > cap;
@@ -1313,8 +1339,8 @@ function examDialog(item, c, stats) {
     };
     const draw = () => {
       details.close();
-      dialog.querySelector('.exam-locked').innerHTML = column(false);
-      dialog.querySelector('.exam-unlocked').innerHTML = column(true);
+      fillColumn(false);
+      fillColumn(true);
       // How many cards each tier stop keeps, in the levels now chosen.
       if (track) for (const stop of track.querySelectorAll('.tier-stop')) stop.querySelector('.tier-count').textContent = String(entries.filter(entry => entry.tier <= Number(stop.dataset.tier)).length);
       filter();
