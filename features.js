@@ -759,34 +759,24 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
     if (node.type==='not') return `<div class="rule-group depth-${depth%3}" data-path="${path}"><div class="rule-group-head"><b>非 · 不满足</b><button data-unnegate="${path}">取消取反</button>${action}</div>${editor(node.child,path?`${path}.child`:'child',depth+1)}</div>`;
     return `<div class="rule-group depth-${depth%3}" data-path="${path}"><div class="rule-group-head"><select data-field="type" aria-label="组合方式">${options([['all','与 · 全部满足'],['any','或 · 任一满足']],node.type)}</select><button data-negate="${path}">取反</button>${action}</div>${node.children.map((n,i)=>editor(n,`${path?path+'.':''}children.${i}`,depth+1)).join('')}<div class="rule-add"><select data-add="${path}" aria-label="添加条件"><option value="">＋ 添加条件</option><option value="stat">属性提升</option><option value="total">总点数</option><option value="all">条件组</option></select></div></div>`;
   }
-  /* The rule's parts as drawn. Each is known by what it shows in the rule, since its path changes with the edits around
-     it: a condition by its node, a group's 添加条件 by the group's list, and the button below them all by name. */
+  // The rule's conditions as drawn. Each is known by its node in the rule, since its path changes with the edits around it.
   const ruleEditor = dialog.querySelector('[data-rule-editor]');
   let drawnParts = new Map();
   function ruleParts() {
-    const parts = new Map();
-    if (!rule) return parts;
-    ruleEditor.querySelectorAll('[data-path]').forEach(node => {
-      const shown = nodeAt(node.dataset.path);
-      parts.set(shown, node);
-      if (shown.children) parts.set(shown.children, node.lastElementChild);
-    });
-    parts.set('wrap', ruleEditor.querySelector('[data-wrap]'));
-    return parts;
+    return new Map([...ruleEditor.querySelectorAll('[data-path]')].map(node => [nodeAt(node.dataset.path), node]));
   }
   /* Called before the rule is redrawn; the returned call, after it, plays what changed, as captureRows does for a list:
-     kept parts glide from where they were, new ones fade in, and the editor's height follows. */
+     kept conditions glide from where they were and new ones fade in. The dialog's size and the buttons that add stand
+     still at once, so the next click finds them. */
   function captureRule() {
     if (!motionAllowed() || !ruleEditor.childElementCount) return () => {};
     const place = node => { const box = node.getBoundingClientRect(), frame = ruleEditor.getBoundingClientRect(); return { x: box.left - frame.left, y: box.top - frame.top }; };
-    const height = ruleEditor.getBoundingClientRect().height, body = ruleEditor.closest('.expectation-body');
     const before = new Map([...drawnParts].map(([key, node]) => [key, { ...place(node), opacity: Number(getComputedStyle(node).opacity) }]));
     return () => {
       const options = { duration: MOTION.base, easing: MOTION.ease }, moved = new Map(), faded = new Set();
       const kept = new Set([...drawnParts].filter(([key]) => before.has(key)).map(([, node]) => node));
       // Measured before anything plays; an outer part comes before those inside it.
       const parts = [...drawnParts].map(([key, node]) => ({ node, old: before.get(key), now: place(node) }));
-      const toHeight = ruleEditor.getBoundingClientRect().height, fits = body.scrollHeight <= body.clientHeight + 1;
       const fade = (node, from = 0) => node.animate({ opacity: [from, 1] }, options);
       if (!parts.length) fade(ruleEditor.firstElementChild);
       for (const { node, old, now } of parts) {
@@ -806,9 +796,12 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
         if (Math.abs(x) > .5 || Math.abs(y) > .5) node.animate({ transform: [`translate(${x}px, ${y}px)`, 'none'] }, options);
         if (old.opacity < 1) fade(node, old.opacity);
       }
-      if (fits && Math.abs(height - toHeight) > 1) ruleEditor.animate({ height: [`${height}px`, `${toHeight}px`], overflow: ['clip', 'clip'] }, options);
+      // A condition coming up from below must not make the dialog scroll.
+      if (moved.size) ruleEditor.animate({ overflow: ['clip', 'clip'] }, options);
     };
   }
+  // A choice made in mid-motion ends it, so its list opens beside where the button stays.
+  ruleEditor.addEventListener('click', () => ruleEditor.getAnimations({ subtree: true }).forEach(animation => animation.finish()), true);
   function draw() {
     closeStyledSelect();
     const playRule = captureRule();

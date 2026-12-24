@@ -80,7 +80,8 @@ function watchRecordDock() {
   const dock = app.querySelector('.record-dock');
   if (dock) recordDockObserver?.observe(dock);
 }
-const onRecordViewport = () => { if (page === 'record') fillRecordRulePreview(); };
+// A resize can come before app.js, which declares page, has run.
+const onRecordViewport = () => { if (typeof page !== 'undefined' && page === 'record') fillRecordRulePreview(); };
 window.addEventListener('resize', onRecordViewport);
 window.visualViewport?.addEventListener('resize', onRecordViewport);
 /* The level the page records: a saved record's, a forecast row's, the inserted one's (the level of the record it
