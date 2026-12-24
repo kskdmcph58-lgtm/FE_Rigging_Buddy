@@ -553,12 +553,16 @@
       });
       ghost.classList.add('list-ghost');
       Object.assign(ghost.style, { left: `${entry.rect.left}px`, top: `${entry.rect.top}px`, width: `${entry.rect.width}px`, height: `${entry.rect.height}px`, clipPath: clip || 'none' });
-      host.append(ghost);
+      // In a wrapper without a box, so the rules that lay out a row by the controls in it do not count the ghost.
+      const wrapper = document.createElement('div');
+      wrapper.style.display = 'contents';
+      wrapper.append(ghost);
+      host.append(wrapper);
       // The panel's backdrop-filter makes it, not the window, what a fixed ghost is placed against.
       const box = ghost.getBoundingClientRect();
       ghost.style.left = `${2 * entry.rect.left - box.left}px`; ghost.style.top = `${2 * entry.rect.top - box.top}px`;
-      storyGhosts.add(ghost);
-      const remove = () => { ghost.remove(); storyGhosts.delete(ghost); };
+      storyGhosts.add(wrapper);
+      const remove = () => { wrapper.remove(); storyGhosts.delete(wrapper); };
       const animation = ghost.animate({ opacity: [1, 0] }, options);
       animation.onfinish = animation.oncancel = remove;
     };
