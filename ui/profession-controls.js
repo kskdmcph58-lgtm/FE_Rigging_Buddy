@@ -1072,13 +1072,19 @@ function examMiniStats(entry) {
   }).join('')}</span>`;
 }
 /* Phones: a long 考试推荐 list is laid out in two steps, the cards that can be on screen now and the rest once the motion
-   that shows them is over (or at the next touch), so the sheet answers the tap sooner and moves undisturbed. */
+   that shows them is over, a few per frame (or all at the next touch), so the sheet answers the tap sooner, moves
+   undisturbed and is not held up afterwards. */
 function deferFarCards(dialog) {
   if (!dialog.classList.contains('better-mobile')) return;
-  dialog.classList.add('exam-far-cards');
-  const show = () => { clearTimeout(timer); dialog.removeEventListener('pointerdown', show, true); dialog.classList.remove('exam-far-cards'); };
-  const timer = setTimeout(show, EXAM_RESIZE.duration + 60);
-  dialog.addEventListener('pointerdown', show, true);
+  // More than the tallest narrow screen shows.
+  const far = [...dialog.querySelectorAll('.exam-col')].flatMap(col => [...col.querySelectorAll('.exam-node')].slice(15));
+  if (!far.length) return;
+  far.forEach(node => node.classList.add('exam-far'));
+  const show = count => far.splice(0, count).forEach(node => node.classList.remove('exam-far'));
+  const showAll = () => show(far.length);
+  const step = () => { show(10); if (far.length) requestAnimationFrame(step); else dialog.removeEventListener('pointerdown', showAll, true); };
+  setTimeout(step, EXAM_RESIZE.duration + 60);
+  dialog.addEventListener('pointerdown', showAll, true);
 }
 /* Filtering and level changes animate like 其他选择 (about 0.2s, nothing under Reduce Motion): cards that stay
    slide to their new place, cards that go fade out where they stood, new ones fade in. Cards are matched by
@@ -1273,7 +1279,7 @@ function examDialog(item, c, stats) {
       return `<h3 class="better-caption">${unlocked ? '已解锁' : '未解锁'}</h3><div class="exam-nodes">${list.map(entry => node(entry, unlocked)).join('')}</div><p class="better-none exam-none" hidden>${none}</p>`;
     };
     // The tier filter shows when the full range spans two tiers or more, so a level change never removes it.
-    const filterable = counted && new Set(seed.examEntries(stats, stats.min, stats.max).entries.map(entry => entry.tier)).size > 1;
+    const filterable = counted && new Set([...new Set(stats.levels.flatMap(({ options }) => options.map(option => option.profession)))].map(seed.classTier)).size > 1;
     const stopsDown = Array.from({ length: highest + 1 }, (_, i) => highest - i);
     // 阶级: the game's own word for the class tiers (考试菜单 MID_ClassTrialMenu_JobRank).
     const slider = !filterable ? '' : `<div class="tier-filter"><h3 class="better-caption" id="exam-tier-caption">阶级</h3><div class="tier-slider" role="slider" tabindex="0" aria-labelledby="exam-tier-caption" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="${highest}" style="--stops:${highest + 1}"><span class="tier-track"><span class="tier-fill"></span></span>${stopsDown.map(tier => `<span class="tier-stop" data-tier="${tier}"><i></i><span>${TIER_LABELS[tier]}</span><small class="tier-count" aria-hidden="true"></small></span>`).join('')}<span class="tier-thumb"></span></div></div>`;
