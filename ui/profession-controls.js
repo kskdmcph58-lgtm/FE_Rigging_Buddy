@@ -1071,20 +1071,57 @@ function examMiniStats(entry) {
     return `<span class="mini-stat ${gain ? 'active more' : loss ? 'less' : ''}" style="--row:${i < 5 ? i + 1 : i - 3};--col:${i < 5 ? 1 : 2}"><span>${stat}</span><b>${text}</b></span>`;
   }).join('')}</span>`;
 }
-/* Phones: a long 考试推荐 list is laid out in two steps, the cards that can be on screen now and the rest once the motion
-   that shows them is over, a few per frame (or all at the next touch), so the sheet answers the tap sooner, moves
-   undisturbed and is not held up afterwards. */
-function deferFarCards(dialog) {
-  if (!dialog.classList.contains('better-mobile')) return;
-  // More than the tallest narrow screen shows.
-  const far = [...dialog.querySelectorAll('.exam-col')].flatMap(col => [...col.querySelectorAll('.exam-node')].slice(15));
-  if (!far.length) return;
-  far.forEach(node => node.classList.add('exam-far'));
-  const show = count => far.splice(0, count).forEach(node => node.classList.remove('exam-far'));
-  const showAll = () => show(far.length);
-  const step = () => { show(10); if (far.length) requestAnimationFrame(step); else dialog.removeEventListener('pointerdown', showAll, true); };
-  setTimeout(step, EXAM_RESIZE.duration + 60);
-  dialog.addEventListener('pointerdown', showAll, true);
+// Puts a list's cards in order, moving only the ones out of place, so the cards that stay are not laid out again.
+function placeCards(box, cards) {
+  const stay = new Set(cards);
+  for (const card of [...box.children]) if (!stay.has(card)) card.remove();
+  let next = box.firstElementChild;
+  for (const card of cards) {
+    if (card === next) next = next.nextElementSibling;
+    else box.insertBefore(card, next);
+  }
+}
+function cardsFrom(markup) {
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  return [...template.content.children];
+}
+// The shortest 考试推荐 card on phones with its gap, so this many cards always fill the height asked for.
+const examCardsFor = height => Math.ceil(height / 142) + 1;
+/* Phones: a long 考试推荐 list shows in two steps. The cards that can be on screen come first and the sheet moves with
+   them; the rest are written a few per frame meanwhile, not displayed, and join the layout a few per frame once the
+   motion is over (or from the next touch on). A click or key finishes at once, as it may need them all.
+   write(items) adds unwritten cards at their column's end and returns them. */
+function lateExamCards(dialog, write) {
+  let unwritten = [], waiting = [], showing = false, timer = 0, frame = 0;
+  const show = nodes => nodes.forEach(node => node.classList.remove('exam-far'));
+  const wait = nodes => { nodes.forEach(node => node.classList.add('exam-far')); waiting.push(...nodes); };
+  const step = () => {
+    frame = 0;
+    if (unwritten.length) wait(write(unwritten.splice(0, showing ? 3 : 4)));
+    if (showing) show(waiting.splice(0, 3));
+    if (unwritten.length || (showing && waiting.length)) frame = requestAnimationFrame(step);
+  };
+  const hurry = () => {
+    if (!unwritten.length && !waiting.length) return;
+    clearTimeout(timer);
+    showing = true;
+    if (!frame) frame = requestAnimationFrame(step);
+  };
+  const stop = () => { clearTimeout(timer); cancelAnimationFrame(frame); frame = 0; unwritten = []; show(waiting.splice(0)); };
+  const finish = () => { if (unwritten.length) write(unwritten); stop(); };
+  const start = (items, nodes = []) => {
+    finish();
+    if (!items.length && !nodes.length) return;
+    unwritten = items;
+    wait(nodes);
+    showing = false;
+    timer = setTimeout(hurry, motionAllowed() ? EXAM_RESIZE.duration + 60 : 0);
+    if (unwritten.length) frame = requestAnimationFrame(step);
+  };
+  dialog.addEventListener('pointerdown', hurry, true);
+  for (const type of ['click', 'keydown']) dialog.addEventListener(type, finish, true);
+  return { start, finish, stop };
 }
 /* Filtering and level changes animate like 其他选择 (about 0.2s, nothing under Reduce Motion): cards that stay
    slide to their new place, cards that go fade out where they stood, new ones fade in. Cards are matched by
@@ -1092,13 +1129,14 @@ function deferFarCards(dialog) {
    考试推荐 columns hidden beside its own); ghosts still go in the dialog. */
 function examAnimate(dialog, change, root = dialog) {
   const frame = dialog.getBoundingClientRect(), before = new Map();
-  for (const node of root.querySelectorAll('.exam-node')) if (!node.hidden) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
+  const cards = () => [...root.querySelectorAll(root === dialog ? '.exam-col .exam-node' : '.exam-node')].filter(node => !node.hidden);
+  for (const node of cards()) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
   change();
   if (reduceMotion()) return;
   // Cards out of the dialog's view take their places at once: a long list would otherwise put dozens of layers in motion.
   const near = box => box.bottom > frame.top && box.top < frame.bottom;
   const animations = [];
-  const shown = new Map([...root.querySelectorAll('.exam-node')].filter(node => !node.hidden).map(node => [node.dataset.key, node]));
+  const shown = new Map(cards().map(node => [node.dataset.key, node]));
   for (const [key, { node, box }] of before) {
     if (shown.has(key) || !near(box)) continue;
     const ghost = node.cloneNode(true);
@@ -1282,27 +1320,15 @@ function examDialog(item, c, stats) {
       const none = !counted && !unlocked ? '没有可以统计的预测' : unlocked ? '没有已解锁的职业' : '没有未解锁的职业';
       return `<h3 class="better-caption">${unlocked ? '已解锁' : '未解锁'}</h3><div class="exam-nodes"></div><p class="better-none exam-none" hidden>${none}</p>`;
     };
-    // Puts a column's cards in order and keeps the ones whose content stays, so marking one class does not lay out the rest again.
+    // Each column keeps the cards whose content stays, so marking one class does not lay out the rest again.
     const cardMarkup = new WeakMap();
-    const fillColumn = unlocked => {
-      const box = dialog.querySelector(`${unlocked ? '.exam-unlocked' : '.exam-locked'} > .exam-nodes`);
-      const kept = new Map([...box.children].map(card => [cardMarkup.get(card), card]));
-      const markup = entries.filter(entry => actions.classUnlocked(item, entry.profession) === unlocked).map(entry => node(entry, unlocked));
-      const fresh = document.createElement('template');
-      fresh.innerHTML = markup.filter(html => !kept.has(html)).join('');
-      const made = [...fresh.content.children];
-      const cards = markup.map(html => {
-        const card = kept.get(html) || made.shift();
-        kept.delete(html);
-        cardMarkup.set(card, html);
-        return card;
-      });
-      kept.forEach(card => card.remove());
-      let next = box.firstElementChild;
-      for (const card of cards) {
-        if (card === next) next = next.nextElementSibling;
-        else box.insertBefore(card, next);
-      }
+    const columnBox = unlocked => dialog.querySelector(`${unlocked ? '.exam-unlocked' : '.exam-locked'} > .exam-nodes`);
+    const columnEntries = unlocked => entries.filter(entry => actions.classUnlocked(item, entry.profession) === unlocked);
+    const makeCards = markup => cardsFrom(markup.join('')).map((card, i) => { cardMarkup.set(card, markup[i]); return card; });
+    const fillColumn = (unlocked, list = columnEntries(unlocked)) => {
+      const box = columnBox(unlocked), kept = new Map([...box.children].map(card => [cardMarkup.get(card), card]));
+      const markup = list.map(entry => node(entry, unlocked)), made = makeCards(markup.filter(html => !kept.has(html)));
+      placeCards(box, markup.map(html => kept.get(html) || made.shift()));
     };
     // The tier filter shows when the full range spans two tiers or more, so a level change never removes it.
     const filterable = counted && new Set([...new Set(stats.levels.flatMap(({ options }) => options.map(option => option.profession)))].map(seed.classTier)).size > 1;
@@ -1334,16 +1360,35 @@ function examDialog(item, c, stats) {
     dialog.innerHTML = `<header class="has-tabs"><h2 id="exam-title">${c.name} 的考试推荐</h2>${growthSwitch('mode', 'exam-mode-head')}${tabs}</header><div class="exam-map"><aside class="exam-side"><div class="exam-filters">${slider}${levelSlider}${basisGroup}</div>${picks}<h3 class="better-caption exam-collapse-caption"><button type="button" class="exam-collapse" aria-expanded="true" aria-controls="exam-locked-list">未解锁${chevron}</button></h3></aside><section class="exam-col exam-locked" id="exam-locked-list">${column(false)}</section><section class="exam-col exam-unlocked">${column(true)}</section><section class="growth-col" aria-label="成长对比" hidden></section></div><footer class="better-actions"><button type="button" data-growth-add hidden>添加职业</button><button data-dismiss>关闭</button></footer>`;
     const track = dialog.querySelector('.tier-slider');
     const filter = () => {
-      for (const box of dialog.querySelectorAll('.exam-node')) box.hidden = Number(box.dataset.tier) > cap;
-      for (const col of dialog.querySelectorAll('.exam-col')) col.querySelector('.exam-none').hidden = Boolean(col.querySelector('.exam-node:not([hidden])'));
+      for (const box of dialog.querySelectorAll('.exam-col .exam-node')) box.hidden = Number(box.dataset.tier) > cap;
+      for (const unlocked of [false, true]) columnBox(unlocked).parentElement.querySelector('.exam-none').hidden = columnEntries(unlocked).some(entry => entry.tier <= cap);
     };
-    const draw = () => {
+    const late = lateExamCards(dialog, items => {
+      const nodes = [];
+      for (const unlocked of [false, true]) {
+        const list = items.filter(entry => actions.classUnlocked(item, entry.profession) === unlocked);
+        const cards = makeCards(list.map(entry => node(entry, unlocked)));
+        cards.forEach(card => { card.hidden = Number(card.dataset.tier) > cap; });
+        columnBox(unlocked).append(...cards);
+        nodes.push(...cards);
+      }
+      return nodes;
+    });
+    // first: on phones only the cards that can be on screen; late brings the rest.
+    const draw = (first = false) => {
       details.close();
-      fillColumn(false);
-      fillColumn(true);
+      late.stop();
+      const rest = [];
+      let room = first && dialog.classList.contains('better-mobile') ? examCardsFor(innerHeight) : Infinity;
+      for (const unlocked of [false, true]) {
+        const list = columnEntries(unlocked), end = list.findIndex(entry => entry.tier <= cap && --room < 0);
+        fillColumn(unlocked, end < 0 ? list : list.slice(0, end));
+        if (end >= 0) rest.push(...list.slice(end));
+      }
       // How many cards each tier stop keeps, in the levels now chosen.
       if (track) for (const stop of track.querySelectorAll('.tier-stop')) stop.querySelector('.tier-count').textContent = String(entries.filter(entry => entry.tier <= Number(stop.dataset.tier)).length);
       filter();
+      late.start(rest);
     };
     const pickValue = name => dialog.querySelector(`[data-pick-value="${name}"]`);
     const setCap = (value, animate = true) => {
@@ -1380,7 +1425,7 @@ function examDialog(item, c, stats) {
       range = { ...next };
       actions.setExamRange(item, range, stats);
       if (growth.active()) examAnimate(dialog, () => { compute(); draw(); growth.draw(); }, growth.col);
-      else examAnimate(dialog, () => { compute(); draw(); });
+      else { growth.stale(); examAnimate(dialog, () => { compute(); draw(); }); }
     };
     if (track) wireTierSlider(track, highest, () => cap, setCap);
     const disposeLevelRange = levels ? wireLevelRange(levels, { min: stats.min, max: stats.max, get: () => shown, show: showRange, commit: commitRange }) : null;
@@ -1470,7 +1515,8 @@ function examDialog(item, c, stats) {
         if (!cache.has(keyOf(option))) cache.set(keyOf(option), seed.growthLevels(state, c, stats, option) || []);
         return cache.get(keyOf(option));
       };
-      let mode = 'exam', basisKind = 'class', basis = null, picks = null, offered = false, show = 'total';
+      // drawn: the column shows the current choices, so coming back to it writes nothing.
+      let mode = 'exam', basisKind = 'class', basis = null, picks = null, offered = false, show = 'total', drawn = false;
       const scrolls = { exam: 0, growth: 0 };
       const sum = list => list.reduce((a, b) => a + b, 0);
       const kindOf = name => rideKind(name, item.id, part3);
@@ -1502,11 +1548,29 @@ function examDialog(item, c, stats) {
         for (const { level, row } of stats.levels) if (level >= range.from && level <= range.to && !list.some(option => same(option, row))) list.push({ profession: row.profession, ride: row.ride });
         return list;
       };
+      const showBasis = on => dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = !on; });
+      // One list's cards, { key, label, extra (class), card (the board), box (class and buttons) }: a card that stays only
+      // takes its new figures.
+      const written = new WeakMap();
+      const fill = (box, list) => {
+        const old = new Map([...box.children].map(card => [card.dataset.key, card]));
+        placeCards(box, list.map(next => {
+          let card = old.get(next.key);
+          const was = card && written.get(card);
+          if (was?.box !== next.box) {
+            [card] = cardsFrom(`<div class="better-node exam-node growth-node${next.extra || ''}" data-key="${next.key}" role="group">${next.card}<span class="better-ridebox"><span class="better-entry">${next.box}</span></span></div>`);
+          } else if (was.card !== next.card) card.querySelector('.better-card').replaceWith(...cardsFrom(next.card));
+          card.setAttribute('aria-label', next.label);
+          written.set(card, next);
+          return card;
+        }));
+      };
       const draw = () => {
+        drawn = true;
         if (!counted) { col.innerHTML = '<p class="better-none">没有可以统计的预测</p>'; return; }
         offered = stats.levels.some(({ level, row }) => level >= range.from && level <= range.to && !same(row, first));
         if (!offered) basisKind = 'class';
-        dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = !offered; });
+        showBasis(offered);
         setSwitch('basis', basisKind);
         const base = seed.growthTotals(basisKind === 'forecast' ? seed.forecastLevels(stats) : levelsOf(basis), range.from, range.to), baseTotal = sum(base);
         const cards = picks.map((option, order) => {
@@ -1519,13 +1583,19 @@ function examDialog(item, c, stats) {
           ? `${tag}<span class="growth-note">当前预测</span>${forecastOptions().map(optionRows).join('')}`
           : `${tag}${optionRows(basis)}<span class="growth-actions"><button type="button" class="growth-action" data-growth-change aria-haspopup="dialog">更换职业</button></span>`;
         const baseWords = basisKind === 'forecast' ? '基准：当前预测' : `基准：${optionWords(basis)}`;
-        const baseNode = `<div class="better-node exam-node growth-node growth-base" data-key="basis:${encodeURIComponent(basisKind === 'forecast' ? 'forecast' : keyOf(basis))}" role="group" aria-label="${baseWords}，合计 ${baseTotal} 点"><span class="better-card"><span class="exam-gain"><b>${baseTotal}</b></span>${board(base)}</span><span class="better-ridebox"><span class="better-entry">${baseBox}</span></span></div>`;
+        const baseNode = { key: `basis:${encodeURIComponent(basisKind === 'forecast' ? 'forecast' : keyOf(basis))}`, label: `${baseWords}，合计 ${baseTotal} 点`, extra: ' growth-base',
+          card: `<span class="better-card"><span class="exam-gain"><b>${baseTotal}</b></span>${board(base)}</span>`, box: baseBox };
         const node = card => {
           const key = encodeURIComponent(keyOf(card.option)), total = sum(card.totals);
           const words = `${optionWords(card.option)}，合计 ${total} 点，${card.delta ? `比基准${card.delta > 0 ? '多' : '少'} ${Math.abs(card.delta)} 点` : '与基准相同'}${changes(card.diff) ? `：${changes(card.diff)}` : ''}`;
-          return `<div class="better-node exam-node growth-node" data-key="${key}" role="group" aria-label="${words}"><span class="better-card"><span class="exam-gain"><b>${show === 'total' ? total : signed(card.delta)}</b></span>${board(card.totals, card.diff, scale)}</span><span class="better-ridebox"><span class="better-entry">${optionRows(card.option)}<span class="growth-actions"><button type="button" class="growth-action" data-growth-basis="${key}">设为基准</button><button type="button" class="growth-action" data-growth-remove="${key}">移除</button></span></span></span></div>`;
+          return { key, label: words, card: `<span class="better-card"><span class="exam-gain"><b>${show === 'total' ? total : signed(card.delta)}</b></span>${board(card.totals, card.diff, scale)}</span>`,
+            box: `${optionRows(card.option)}<span class="growth-actions"><button type="button" class="growth-action" data-growth-basis="${key}">设为基准</button><button type="button" class="growth-action" data-growth-remove="${key}">移除</button></span>` };
         };
-        col.innerHTML = `<div class="exam-nodes growth-nodes">${baseNode}</div><div class="growth-head"><h3 class="better-caption">对比</h3>${growthSwitch('show')}</div><div class="exam-nodes growth-nodes">${cards.map(node).join('')}</div>${cards.length ? '' : '<p class="better-none">点“添加职业”选择要对比的兵种</p>'}`;
+        if (!col.firstElementChild) col.innerHTML = `<div class="exam-nodes growth-nodes"></div><div class="growth-head"><h3 class="better-caption">对比</h3>${growthSwitch('show')}</div><div class="exam-nodes growth-nodes"></div><p class="better-none exam-none">点“添加职业”选择要对比的兵种</p>`;
+        const [baseList, pickList] = col.querySelectorAll('.growth-nodes');
+        fill(baseList, [baseNode]);
+        fill(pickList, cards.map(node));
+        col.querySelector('.exam-none').hidden = cards.length > 0;
         setSwitch('show', show);
       };
       const redraw = () => examAnimate(dialog, draw, col);
@@ -1606,15 +1676,18 @@ function examDialog(item, c, stats) {
             return box.height && box.bottom > view.top && box.top < view.bottom;
           });
         };
-        if (!on && scrolls.exam < map.clientHeight) deferFarCards(dialog);
+        if (!on && dialog.classList.contains('better-mobile')) {
+          const list = dialog.classList.contains('exam-locked-collapsed') ? unlockedList : dialog;
+          late.start([], [...list.querySelectorAll('.exam-col .exam-node')].filter(node => !node.hidden).slice(examCardsFor(scrolls.exam + innerHeight)));
+        }
         switchSheetView(dialog, () => {
           dialog.classList.toggle('growth-mode', on);
           dialog.querySelector('#exam-title').textContent = `${c.name} 的${on ? '成长对比' : '考试推荐'}`;
           setSwitch('mode', mode);
           selectSheetTab(dialog, mode);
           col.hidden = !on; addButton.hidden = !on || !counted;
-          if (on) draw();
-          else { col.innerHTML = ''; dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = true; }); }
+          if (on && !drawn) draw();
+          else showBasis(on && offered);
           map.scrollTop = scrolls[mode];
           syncCaptionTop();
         }, viewParts);
@@ -1657,7 +1730,7 @@ function examDialog(item, c, stats) {
         }
         return false;
       };
-      return { col, draw, click, active: () => mode === 'growth' };
+      return { col, draw, click, active: () => mode === 'growth', stale: () => { drawn = false; } };
     })();
     dialog.addEventListener('click', e => {
       if (growth.click(e)) return;
@@ -1706,7 +1779,7 @@ function examDialog(item, c, stats) {
       if (unlock) { toggleUnlock(unlock.dataset.unlock); return; }
       if (e.target.closest('[data-dismiss]')) dialog.close();
     });
-    const mobile = () => { stopCollapseAnimation(); dialog.classList.toggle('better-mobile', !UI_MEDIA.wideRecordRow.matches); };
+    const mobile = () => { stopCollapseAnimation(); late.finish(); dialog.classList.toggle('better-mobile', !UI_MEDIA.wideRecordRow.matches); };
     const lockedCaption = dialog.querySelector('.exam-collapse-caption');
     // Both offsets are set where they are used: on the map they would restyle every card, on each frame of a scroll.
     let captionFrame = 0, captionPush = null;
@@ -1739,13 +1812,12 @@ function examDialog(item, c, stats) {
     headerObserver.observe(unlockedList);
     map.addEventListener('scroll', queueCaption, { passive: true });
     window.addEventListener('resize', mobile);
-    dialog.addEventListener('close', () => { headerObserver.disconnect(); cancelAnimationFrame(captionFrame); map.removeEventListener('scroll', queueCaption); details.dispose(); stopCollapseAnimation(); disposeLevelRange?.(); window.removeEventListener('resize', mobile); retireDialog(dialog); resolve(); }, { once: true });
+    dialog.addEventListener('close', () => { late.stop(); headerObserver.disconnect(); cancelAnimationFrame(captionFrame); map.removeEventListener('scroll', queueCaption); details.dispose(); stopCollapseAnimation(); disposeLevelRange?.(); window.removeEventListener('resize', mobile); retireDialog(dialog); resolve(); }, { once: true });
     mobile();
-    draw();
+    draw(true);
     setCap(cap, false);
     showRange(range);
     document.body.append(dialog);
-    deferFarCards(dialog);
     dialog.showModal();
     syncCaptionTop();
     if (UI_MEDIA.coarseInput.matches) { dialog.tabIndex = -1; dialog.style.outline = 'none'; dialog.focus({ preventScroll: true }); }
