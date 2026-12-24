@@ -8,6 +8,392 @@
      height in every column whatever each column is showing. Inside a head the portrait and name never move:
      the name lies on the portrait; level and 属性期望 share one fixed 32px line, so editing the level moves nothing.
    - list view (sorting, multi-select): one row per person, checkbox leading, reorder grip trailing, both centred. */
+@media (width <= 600px) {
+  /* Phones clip the card, so the bubble gets room above the portrait instead of overhanging the card edge. */
+  .journal-head:has(.journal-portrait :is(.seed-status:not([hidden]),.level-error)) {
+    align-items: flex-start;
+    padding-top: 44px;
+  }
+  .journal-head .journal-portrait img {
+    width: 87px;
+    height: 45px;
+  }
+  .journal-portrait {
+    margin-left: -10px;
+  }
+}
+@media (max-width:800px) {
+  .summary-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .records {
+    grid-template-columns: repeat(2,1fr);
+  }
+}
+@media (width <= 600px) {
+  .journal {
+    padding: 16px;
+  }
+  .journal-head button {
+    padding: 10px;
+    font-size: 11px;
+  }
+  .records {
+    gap: 8px;
+  }
+  .record-chip {
+    padding: 12px;
+  }
+  .journal-head>button.primary {
+    margin-left: auto;
+  }
+  .record-chip.upgraded>strong {
+    visibility: hidden;
+  }
+  .record-chip.upgraded::after {
+    content: attr(data-growth);
+    position: absolute;
+    left: 16px;
+    bottom: 12px;
+    z-index: 1;
+    color: #82765c;
+    font: 28px/1.2 var(--font-display);
+    pointer-events: none;
+  }
+  .record-chip.skipped>strong,.record-chip.skipped>p {
+    visibility: hidden;
+  }
+  .record-chip.skipped::after {
+    content: attr(data-growth);
+    position: absolute;
+    left: 16px;
+    bottom: 12px;
+    z-index: 1;
+    color: #62625d;
+    font: 28px/1.2 var(--font-display);
+    pointer-events: none;
+  }
+  .record-chip.upgraded>strong small {
+    display: none;
+  }
+}
+@media (max-width:800px) {
+  .journal .records {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@media (width <= 600px) {
+  .journal {
+    gap: 16px 10px;
+  }
+  .journal-actions {
+    grid-row: 1;
+  }
+  .journal-actions button {
+    font-size: 11px;
+  }
+  .journal .records {
+    grid-column: 1/-1;
+  }
+  .journal-head .drag-grip {
+    font-size: 18px;
+  }
+  .journal-info {
+    flex-basis: 100%;
+  }
+  .record-chip>div {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-height: 20px;
+  }
+  .record-chip>div>b {
+    font-size: 13px;
+  }
+  .record-chip>div>span {
+    font-size: 0;
+  }
+  .record-chip .rating-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 0;
+  }
+  .record-chip>strong {
+    margin-top: 12px;
+  }
+  button.record-chip {
+    min-height: 0;
+  }
+  .record-chip p {
+    margin-top: auto;
+  }
+  .journal {
+    overflow: hidden;
+    position: relative;
+    column-gap: 8px;
+  }
+  .journal-head {
+    flex-wrap: nowrap;
+    align-self: center;
+  }
+  .journal-head img {
+    flex-shrink: 0;
+  }
+  .journal-head .drag-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--touch-target-min);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .journal.drop-before,.journal.drop-after {
+    overflow: visible;
+  }
+  .journal-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .journal-head h2 {
+    overflow-wrap: anywhere;
+  }
+  .journal-actions {
+    align-self: center;
+  }
+}
+@media (max-width:800px) {
+  .summary-top {
+    gap: 16px;
+  }
+}
+@media (width <= 600px) {
+  .summary-top {
+    /* Two independently right-aligned rows; controls keep their own widths. */
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0 8px;
+    margin-bottom: 24px;
+  }
+  .summary-top::after { content:''; order:4; flex-basis:100%; height:8px; }
+  .summary-page.multi-select-mode .summary-top::after { display:none; }
+  .summary-top>.summary-controls { display: contents; }
+  .summary-page.multi-select-mode .summary-top>.part3-segment,
+  .summary-page.multi-select-mode .summary-top>.route-segment,
+  .summary-page.multi-select-mode .summary-top>.recommend-filter,
+  .summary-page.multi-select-mode .summary-top>.metrics,
+  .summary-page.multi-select-mode .summary-actions { display:none; }
+  .summary-actions {
+    display: contents;
+  }
+  .summary-actions>button {
+    order: 6;
+    margin: 0 0 0 auto;
+    justify-content: center;
+  }
+  .summary-actions .add-icon { display:none; }
+  .summary-actions>.action-menu:nth-child(2) { order: 2; margin-left: auto; }
+  .summary-actions>.action-menu:nth-child(3) { order: 7; }
+  .summary-actions>button,.summary-actions .action-menu>summary {
+    height: var(--control-height);
+    padding: 8px;
+    font-size: 12px;
+  }
+  .summary-top .metrics {
+    display: flex;
+    order: 5;
+    flex: 1 0 0;
+    justify-content: flex-start;
+    min-width: 0;
+    gap: 8px;
+  }
+  .summary-top .metrics>div {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    min-width: 0;
+    width: auto;
+    justify-self: start;
+    height: 20px;
+    gap: 4px;
+  }
+  .summary-top .metrics b { font-size: 18px; line-height: 24px; }
+  .summary-top .metrics span { flex: none; font-size: 10px; white-space: nowrap; }
+  /* Too narrow for three inline counters beside the buttons: stack each one instead. */
+  @media(max-width:374px) {
+    .summary-top .metrics>div { flex-direction: column-reverse; align-items: flex-start; height: 36px; gap: 0; }
+    .summary-top .metrics b { font-size: 16px; line-height: 20px; }
+    .summary-top .metrics span { line-height: 14px; }
+  }
+  .journal {
+    row-gap: 16px;
+  }
+  .journal-head {
+    gap: 8px;
+  }
+  .journal-head img {
+    width: 56px;
+    height: 56px;
+    margin-right: 4px;
+  }
+  .journal-head h2 {
+    font-size: 16px;
+  }
+  .journal-head .drag-grip {
+    position: relative;
+    width: 16px;
+  }
+  .journal-head .drag-grip::before {
+    content: '';
+    position: absolute;
+    left: -16px;
+    right: -6px;
+    top: 0;
+    bottom: 0;
+  }
+  .journal-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .journal-actions button {
+    padding: 10px 9px;
+    min-height: var(--touch-target-min);
+  }
+  .journal-actions {
+    gap: 12px;
+  }
+  .journal-actions>button,.summary-actions>button,.action-menu>summary {
+    position: relative;
+    min-height: var(--control-height);
+    height: 36px;
+    padding-block: 7px;
+    line-height: 20px;
+  }
+  .journal-actions>button {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .journal-actions>button::after,.summary-actions>button::after,.action-menu>summary::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+    pointer-events: auto;
+  }
+  .journal-actions>[data-toggle-edit] {
+    width: calc(4em + 22px);
+  }
+  .record-chip p {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 48.4px;
+    padding-top: 10px;
+    line-height: 19.2px;
+  }
+  .record-chip.rating-pending>div>span {
+    font-size: 11px;
+  }
+}
+@media (width > 600px) and (width < 1750px) {
+  .multi-select-mode .journal-head {
+    padding-left: 24px;
+  }
+}
+@media (max-width:800px) {
+  .summary-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+@media (width <= 600px) {
+  .summary-controls {
+    gap: 16px;
+  }
+  .multi-select-mode .journal-head {
+    padding-left: 44px;
+  }
+  .level-row>.row-select,.journal>.row-select {
+    width: 44px;
+    height: 44px;
+    min-height: var(--touch-target-min);
+    border: 0;
+    border-radius: 0;
+    background: transparent!important;
+    left: 0;
+  }
+  .journal>.row-select {
+    left: 4px;
+  }
+  .multi-select-mode .drag-grip::before {
+    left: -4px;
+    right: -4px;
+  }
+  .setup-character>strong,.journal-head h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+}
+@media (width < 1750px) {
+  .record-chip .anchor-mark { display:flex; align-items:center; align-self:flex-end; gap:4px; margin-top:8px; color:var(--muted); font:11px/16px var(--font-ui); }
+  .record-chip .anchor-mark svg { width:14px; height:14px; }
+}
+@media (width <= 600px) {
+  .record-chip>div>.profession-field { gap:2px; font-size:12px; padding:2px; }
+  .record-chip>div>.profession-field img { display:none; }
+}
+@media (width < 1750px) {
+  /* With the route switch the pair is centred together on that line. */
+  .summary-top:has(>.route-segment)>.part3-segment {
+    margin-inline: calc(50% - 162px) 0;
+  }
+  /* 12px apart: the row's own gap (24px, 16px at 800px and below) is taken back by the left margin. */
+  .summary-top>.route-segment {
+    order: -2;
+    margin-inline: -12px calc(50% - 162px);
+  }
+  /* 推荐 gets the centred line below the switches. */
+  .summary-top>.recommend-filter {
+    order: -2;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}
+@media (width > 600px) and (max-width:800px) {
+  .summary-top>.route-segment {
+    margin-left: -4px;
+  }
+  /* This desktop layout stacks the route on its own row; retain its height when Part 3 hides it. */
+  .summary-top:not(:has(>.route-segment))>.part3-segment { margin-bottom: 52px; }
+}
+@media (width <= 600px) {
+  main:is(.select-page,.levels-page,.summary-page) {
+    padding-top: 14px;
+  }
+  .summary-top>.part3-segment,
+  .summary-top:has(>.route-segment)>.part3-segment {
+    order: 1;
+    margin-inline: 0;
+    width: clamp(110px,calc(100vw - 208px),150px);
+  }
+  .summary-top>.route-segment {
+    order: 1;
+    margin-inline: 0;
+    width: clamp(110px,calc(100vw - 208px),150px);
+  }
+  .summary-top>.recommend-filter {
+    order: 1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
 @media (width < 1750px) {
   /* ---------- Step 3: header strip ---------- */
   #app.summary-page { padding-top: 0; }

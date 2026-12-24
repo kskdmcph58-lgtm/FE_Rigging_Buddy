@@ -7,6 +7,219 @@
    except the class and ride picker steps and the expectation details, where a tap outside acts like Esc
    (features.js closeOnOutsideTap). Button order follows UI_GUIDE: auxiliary far left, exit, primary rightmost. */
 @media (width < 1750px) {
+  dialog.app-dialog.m-picker-leaving::backdrop {
+    opacity: 0;
+    transition: opacity var(--m-picker-exit-duration, var(--motion-base)) ease-out;
+  }
+}
+@media (width <= 600px) {
+  .choice-dialog h2 {
+    padding: 20px 16px 12px;
+  }
+  .choice-description {
+    padding-inline: 16px;
+  }
+  .choice-list {
+    padding: 0 16px 20px;
+  }
+  .choice-actions {
+    padding: 16px;
+  }
+  .choice-actions button {
+    position: relative;
+  }
+  .choice-actions button::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .confirm-dialog h2 {
+    padding: 20px 16px;
+  }
+  .confirm-dialog form {
+    padding: 16px;
+    gap: 12px;
+  }
+  .app-dialog button:where(:not(.exam-detail-disclosure)) {
+    font-size: 12px;
+  }
+  .confirm-dialog button {
+    position: relative;
+  }
+  .confirm-dialog button::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .expectation-dialog {
+    max-height: 90vh;
+    max-height: 90dvh;
+  }
+  :is(.expectation-dialog,.better-dialog) :is(header,footer) {
+    padding: 14px 16px;
+  }
+  .expectation-body {
+    padding: 16px 12px;
+  }
+  .expectation-dialog button {
+    font-size: 12px;
+  }
+  .rule-group,.rule-description {
+    padding: 8px;
+  }
+  .rule-remove {
+    padding-inline: 4px!important;
+  }
+  .expectation-default-note {
+    font-size: 11px;
+    margin-bottom: 16px;
+  }
+  .rule-group-head,.rule-leaf {
+    gap: 8px;
+  }
+  .expectation-dialog .select-options button {
+    min-height: var(--touch-target-min);
+    padding-block: 12px;
+  }
+}
+@media (width < 1750px) {
+  .better-mobile { width:min(520px,calc(100% - 24px)); max-width:calc(100% - 24px); max-height:calc(100dvh - 24px); }
+  .better-mobile>header { flex:none; }
+  .better-mobile .better-map { display:block; min-width:0; padding:12px 16px 20px; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
+  .better-mobile .better-side-current { position:static; margin-bottom:20px; }
+  .better-mobile :is(.better-side-current,.better-side-others,.better-branches,.better-branch) { width:100%; min-width:0; }
+  .better-mobile .better-branches { display:block; }
+  .better-mobile .better-branch { gap:12px; }
+  /* Phones keep the desktop card (156px) with its classes in the box to its right; rides are picked in a sheet. */
+  .better-mobile .better-node { display:flex; align-items:flex-start; gap:6px; width:100%; }
+  .better-mobile .better-card { flex:none; width:156px; cursor:default; }
+  /* 其他选择 only: a long class list scrolls past its card until the two leave together.
+   考试推荐 cards scroll normally with their paired class boxes. */
+  .better-mobile .better-side-others { container-type:inline-size; }
+  .better-mobile .better-side-others .better-card { position:sticky; top:0; z-index:1; }
+  /* The class box's top edge, drawn by the card: it waits beside the card while the list scrolls away under it and leaves
+   with the card. Its shadow hides the list above it and outside the round corners. */
+  .better-mobile .better-side-others .better-card::after { content:''; position:absolute; top:-1px; left:calc(100% + 7px); box-sizing:border-box; width:calc(100cqw - 162px); height:11px; border:1px solid; border-color:inherit; border-bottom:0; border-radius:10px 10px 0 0; box-shadow:0 0 0 40px var(--surface-dialog); clip-path:inset(-12px 0 0); pointer-events:none; }
+  .better-mobile .better-ridebox { flex:1; min-width:0; overflow:visible; gap:0; padding:2px 8px; }
+  .better-mobile .better-root .better-ridebox { gap:6px; padding:8px; }
+  .better-mobile .tier-filter { display:none; }
+  .better-mobile .better-root { display:grid; grid-template-columns:156px minmax(0,1fr); grid-template-rows:auto 1fr; column-gap:6px; row-gap:12px; align-items:start; }
+  .better-mobile .better-root>.better-card { grid-row:1 / span 2; }
+  .better-mobile .better-root>.better-ridebox { grid-column:2; }
+  .better-mobile .better-mobile-filter { grid-column:2; display:grid; gap:4px; color:var(--muted); font:13px/18px var(--font-ui); }
+  .better-mobile .better-entry { min-width:0; }
+  .better-mobile .better-side-others :is(.better-rides,.better-pick) { display:none !important; }
+  .better-mobile .better-root .better-rides { margin-left:0; padding-left:0; border-left:0; }
+  .better-mobile button.better-class-pick { width:100%; min-height:44px; padding:4px 0; }
+  .better-mobile .better-class { white-space:normal; }
+  .better-mobile .better-ridebox:has(.better-entry.selected) .better-entry:not(.selected),.better-mobile .better-ridebox.hot:has(.better-entry + .better-entry) .better-entry:not(.hot) { opacity:1; }
+}
+@media (max-width:520px) {
+  .better-ride-sheet .ride-heart-slot { flex:1; width:auto; }
+}
+@media (width < 1750px) {
+  .better-mobile .better-actions { flex:none; }
+}
+@media (width > 600px) and (width < 1750px) {
+  /* A narrow layout in a wide window stays a column, not stretched; phones keep the full-width sheet. */
+  .better-dialog.exam-dialog.better-mobile { width:min(560px,calc(100% - 24px)); max-width:calc(100% - 24px); }
+}
+@media (width < 1750px) {
+  /* Narrow windows: one column, the filter as a menu, passed classes after the rest. */
+  .exam-dialog.better-mobile .exam-map { display:block; padding:12px 16px 20px; overflow-x:hidden; overflow-y:auto; }
+  .exam-dialog.better-mobile .exam-side { position:sticky; top:-12px; z-index:2; gap:0; margin:-12px 0 0; padding-top:12px; background:var(--surface-dialog); }
+  .exam-dialog.better-mobile .exam-collapse-caption { display:block; margin:0; padding:8px 0 12px; transform:translateY(var(--exam-caption-shift,0px)); clip-path:inset(calc(0px - var(--exam-caption-shift,0px)) 0 0); }
+  .exam-dialog.better-mobile button.exam-collapse { display:inline-flex; align-items:center; gap:6px; position:relative; min-height:28px; width:auto; margin:0; padding:0; border:0; border-radius:4px; background:none; color:var(--muted); font:inherit; }
+  .exam-dialog.better-mobile button.exam-collapse::after { content:''; position:absolute; inset:-4px 0; }
+  .exam-dialog.better-mobile .exam-locked > .better-caption { display:none; }
+  /* 已解锁 pushes 未解锁 out of the title slot; its own heading then stays below the filters. */
+  .exam-dialog.better-mobile .exam-unlocked > .better-caption { position:sticky; top:var(--exam-caption-top,0px); z-index:3; padding:8px 0 12px; line-height:28px; background:var(--surface-dialog); }
+  /* While 未解锁 folds (profession-controls.js) the list stays displayed, its edge clipped; the map must not scroll-anchor to the moving edge. */
+  .exam-dialog.better-mobile.exam-locked-collapsed:not(.exam-locked-moving) .exam-locked { display:none; }
+  .exam-dialog.better-mobile.exam-locked-moving .exam-locked { overflow:clip; }
+  .exam-dialog.better-mobile.exam-locked-moving .exam-map { overflow-anchor:none; }
+  .exam-dialog.better-mobile .exam-filters { display:none; }
+  /* Phones and narrow windows: two compact buttons show the choice; each opens its wheels in a bottom sheet. */
+  .exam-dialog.better-mobile .exam-picks { display:flex; gap:8px; }
+  /* 阶级 keeps only what it needs, so 等级 has room for its widest range (LV +98–LV +99). */
+  .exam-dialog.better-mobile .exam-pick { flex:1 1 0; }
+  .exam-dialog.better-mobile .exam-pick[data-pick="tier"] { flex:none; }
+}
+@media (max-width:339px) {
+  /* On the narrowest phones the three do not fit in the column beside the card: the bar takes its own line under it. */
+  .better-mobile .better-root>.better-card { grid-row:1; }
+  .better-mobile .better-mobile-filter:has(.has-scope) { grid-column:1 / -1; grid-row:2; }
+}
+@media (max-width:420px) {
+  .exam-pick-value,.exam-pick-scope { font-size:15px; }
+  .exam-pick-value.better-level { font-size:17px; }
+  .exam-pick { padding:0 8px; gap:4px; }
+  .exam-pick-text { gap:4px; }
+  .exam-pick[data-pick="tier"] .exam-pick-text { gap:32px; }
+}
+@media (max-width:390px) {
+  .exam-pick .exam-pick-chevron { display:none; }
+}
+@media (max-width:359px) {
+  .exam-pick-value,.exam-pick-scope { font-size:13px; }
+  .exam-pick-label,.exam-tier-prefix { font-size:12px; }
+  .exam-pick-value.better-level { font-size:16px; }
+  .exam-pick { padding:0 6px; }
+  .exam-pick-text { gap:3px; }
+  .exam-pick[data-pick="tier"] .exam-pick-text { gap:27px; }
+}
+@media (width < 1750px) {
+  .exam-dialog.better-mobile .exam-col + .exam-col { margin-top:16px; }
+  .exam-dialog.better-mobile.exam-locked-collapsed .exam-unlocked { margin-top:4px; }
+  .exam-dialog.better-mobile .exam-nodes { display:grid; gap:12px; }
+  /* Not laid out yet (lateExamCards). */
+  .exam-dialog.better-mobile .exam-node.exam-far { display:none; }
+  .exam-dialog.better-mobile .exam-node { display:flex; align-items:flex-start; gap:6px; width:100%; }
+  .exam-dialog.better-mobile .exam-node .better-card { flex:none; width:188px; }
+  .exam-dialog.better-mobile .exam-node .better-ridebox { flex:1; max-width:none; min-width:0; padding:6px 8px; gap:6px; }
+  .exam-dialog.better-mobile .better-class { white-space:normal; }
+  .exam-dialog.better-mobile .better-ride { white-space:normal; }
+  .exam-dialog.better-mobile button.exam-unlock { position:relative; min-height:32px; }
+  .exam-dialog.better-mobile button.exam-unlock::after { content:''; position:absolute; inset:-6px; }
+  .exam-dialog.better-mobile .exam-mode-head { display:none; }
+  .exam-dialog.better-mobile .growth-col { gap:12px; }
+  /* Narrow: the 基准 switch takes the 阶级 button's place, stretched to the row's height. The 总量 | 净值 switch ends the
+   对比 heading's row. */
+  .exam-dialog.better-mobile .growth-basis-pick:not([hidden]) { display:flex; flex:none; }
+  .exam-dialog.better-mobile .growth-actions { gap:12px 8px; }
+  .exam-dialog.better-mobile button.growth-action { position:relative; min-height:32px; }
+  .exam-dialog.better-mobile button.growth-action::after { content:''; position:absolute; inset:-6px -4px; }
+  .rating-rule-note:has(.note-ride:not(:empty)) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+}
+@media (max-width:520px) {
+  .ride-titlebar { padding:10px 16px; }
+  .ride-list { padding:8px; }
+  .ride-row { flex-wrap:wrap; gap:0; padding:2px 8px; }
+  .ride-picker .ride-choice { flex-basis:100%; }
+  .ride-hearts { flex:1; justify-content:space-between; }
+  .ride-picker .ride-hearts button { flex:1; width:auto; }
+}
+@media (width <= 600px) {
+  .app-dialog.profession-picker { width:calc(100vw - 24px); max-height:calc(100dvh - 24px); }
+  .profession-titlebar { padding:16px; }
+  .profession-scroll { padding:12px; }
+  .profession-footer { padding:12px 16px; }
+  .profession-table { min-width:0; gap:0; }
+  .profession-tier { display:block; border:0; border-bottom:1px solid var(--control-line); padding:10px 0; background:transparent; }
+  .profession-tier:last-child { border-bottom:0; }
+  .profession-tier h3 { position:static; padding:0 2px 8px; font-size:18px; color:var(--text); background:transparent; }
+  .profession-tier .profession-options { display:contents; }
+  .profession-tier { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+  .profession-tier h3 { grid-column:1 / -1; }
+  .profession-picker .profession-option { width:100%; max-width:none; min-height:104px; padding:4px 0; justify-content:flex-start; gap:6px; }
+  .profession-picker .profession-option[aria-pressed="true"] { border-color:transparent; background:transparent; }
+  .profession-picker .profession-option:hover { border-color:transparent; background:transparent; }
+  .profession-icon { width:50px; height:50px; }
+  .profession-option .profession-name { font-size:16px; white-space:normal; overflow-wrap:anywhere; }
+  .profession-footer button { position:relative; }
+  .profession-footer button::after { content:''; position:absolute; inset:-4px 0; }
+}
+@media (width < 1750px) {
   /* Native modal focus restoration may focus the dialog surface on iOS. Only controls carry a focus ring. */
   dialog.app-dialog:focus { outline: none; }
   dialog.app-dialog.m-picker-leaving { pointer-events: none; }
