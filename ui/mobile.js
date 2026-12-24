@@ -588,6 +588,9 @@
       ghost.classList.add('list-ghost');
       Object.assign(ghost.style, { left: `${entry.rect.left}px`, top: `${entry.rect.top}px`, width: `${entry.rect.width}px`, height: `${entry.rect.height}px`, clipPath: clip || 'none' });
       host.append(ghost);
+      // The panel's backdrop-filter makes it, not the window, what a fixed ghost is placed against.
+      const box = ghost.getBoundingClientRect();
+      ghost.style.left = `${2 * entry.rect.left - box.left}px`; ghost.style.top = `${2 * entry.rect.top - box.top}px`;
       storyGhosts.add(ghost);
       const remove = () => { ghost.remove(); storyGhosts.delete(ghost); };
       const animation = ghost.animate({ opacity: [1, 0] }, options);
