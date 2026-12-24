@@ -464,9 +464,8 @@ const sheetTabs = (tabs, active) => `<div class="sheet-tabs" role="tablist">${ta
 function selectSheetTab(dialog, id) {
   for (const tab of dialog.querySelectorAll('.sheet-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
 }
-/* A tab's content change: the sheet eases to its new height like any sheet resize (EXAM_RESIZE) while the new view fades
-   in (motion-fade-in's timing), from partly visible so the sheet never goes blank. shown() gives the parts that fade, read
-   after the change. The desktop dialog keeps its size, so there the view only fades; Reduce Motion changes at once. */
+/* A tab's content change: the sheet eases to its new height (EXAM_RESIZE) while the parts shown() gives fade in, from
+   partly visible so it never goes blank. The desktop dialog keeps its size and only fades. */
 function switchSheetView(dialog, change, shown) {
   if (!motionAllowed()) { change(); return; }
   if (!dialog.classList.contains('better-mobile')) {
@@ -1019,7 +1018,7 @@ async function openBetterChoices(anchor) {
    the user marked as passed sit in their own column. The calculation can take a moment on a slow phone, so a
    bubble over the portrait shows its progress; the dialog opens when it is done. */
 const examPending = new Set();
-// The press already starts the counting (it is kept, core/seed.js), so the sheet is ready sooner after the tap.
+// The press already starts the counting, so the sheet is ready sooner after the tap.
 document.addEventListener('pointerdown', e => {
   const id = e.target.closest?.('[data-exam]')?.dataset.exam, item = id && state.roster.find(i => i.id === id);
   if (item && window.RiggingSeed.ready()) window.RiggingSeed.examStats(state, item, char(id)).catch(() => {});
@@ -1071,7 +1070,7 @@ function examMiniStats(entry) {
     return `<span class="mini-stat ${gain ? 'active more' : loss ? 'less' : ''}" style="--row:${i < 5 ? i + 1 : i - 3};--col:${i < 5 ? 1 : 2}"><span>${stat}</span><b>${text}</b></span>`;
   }).join('')}</span>`;
 }
-// Puts a list's cards in order, moving only the ones out of place, so the cards that stay are not laid out again.
+// Puts a list's cards in order, moving only the ones out of place.
 function placeCards(box, cards) {
   const stay = new Set(cards);
   for (const card of [...box.children]) if (!stay.has(card)) card.remove();
@@ -1088,10 +1087,8 @@ function cardsFrom(markup) {
 }
 // The shortest 考试推荐 card on phones with its gap, so this many cards always fill the height asked for.
 const examCardsFor = height => Math.ceil(height / 142) + 1;
-/* Phones: a long 考试推荐 list shows in two steps. The cards that can be on screen come first and the sheet moves with
-   them; the rest are written a few per frame meanwhile, not displayed, and join the layout a few per frame once the
-   motion is over (or from the next touch on). A click or key finishes at once, as it may need them all.
-   write(items) adds unwritten cards at their column's end and returns them. */
+/* Phones: a long 考试推荐 list opens with the cards that can be on screen. The rest are written a few per frame, hidden,
+   and join the layout after the motion or from the next touch; a click or key finishes at once. */
 function lateExamCards(dialog, write) {
   let unwritten = [], waiting = [], showing = false, timer = 0, frame = 0;
   const show = nodes => nodes.forEach(node => node.classList.remove('exam-far'));
@@ -1133,7 +1130,7 @@ function examAnimate(dialog, change, root = dialog) {
   for (const node of cards()) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
   change();
   if (reduceMotion()) return;
-  // Cards out of the dialog's view take their places at once: a long list would otherwise put dozens of layers in motion.
+  // Cards out of view take their places at once.
   const near = box => box.bottom > frame.top && box.top < frame.bottom;
   const animations = [];
   const shown = new Map(cards().map(node => [node.dataset.key, node]));
@@ -1320,7 +1317,7 @@ function examDialog(item, c, stats) {
       const none = !counted && !unlocked ? '没有可以统计的预测' : unlocked ? '没有已解锁的职业' : '没有未解锁的职业';
       return `<h3 class="better-caption">${unlocked ? '已解锁' : '未解锁'}</h3><div class="exam-nodes"></div><p class="better-none exam-none" hidden>${none}</p>`;
     };
-    // Each column keeps the cards whose content stays, so marking one class does not lay out the rest again.
+    // Each column keeps the cards whose content stays.
     const cardMarkup = new WeakMap();
     const columnBox = unlocked => dialog.querySelector(`${unlocked ? '.exam-unlocked' : '.exam-locked'} > .exam-nodes`);
     const columnEntries = unlocked => entries.filter(entry => actions.classUnlocked(item, entry.profession) === unlocked);
@@ -1549,8 +1546,7 @@ function examDialog(item, c, stats) {
         return list;
       };
       const showBasis = on => dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = !on; });
-      // One list's cards, { key, label, extra (class), card (the board), box (class and buttons) }: a card that stays only
-      // takes its new figures.
+      // A card that stays only takes its new figures.
       const written = new WeakMap();
       const fill = (box, list) => {
         const old = new Map([...box.children].map(card => [card.dataset.key, card]));
@@ -1668,7 +1664,7 @@ function examDialog(item, c, stats) {
           basis = first ? { profession: first.profession, ride: first.ride } : null;
           picks = (item.unlockedClasses || []).filter(name => name !== basis?.profession && actions.classAllowed(state, item.id, name, part3)).map(name => ({ profession: name, ride: rideOf(name) }));
         }
-        // The lists run many screens long: only what is in view fades, so nothing of that size becomes a layer.
+        // Only what is in view fades: the whole list is too large a layer.
         const viewParts = () => {
           const view = map.getBoundingClientRect();
           return [...map.querySelectorAll('.exam-node, .exam-col > .better-caption, .growth-head, .better-none')].filter(node => {

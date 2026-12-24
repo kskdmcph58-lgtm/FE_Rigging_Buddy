@@ -37,8 +37,7 @@ function showSeedMessage(id, text = '') {
     if (shown && !visible && motionAllowed()) node.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' });
   });
 }
-// The hint is gone at once for the page and for screen readers; a copy over the portrait fades. The copy is no change
-// to the column (ui/summary.js quietly), so it costs no redraw. In the upgrade page the hint takes room, so it just goes.
+// The hint is gone at once and a copy over the portrait fades. In the upgrade page it takes room, so it just goes.
 function fadeOutBubble(node) {
   const portrait = node.closest('.journal-portrait');
   if (!portrait || !motionAllowed()) return;

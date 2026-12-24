@@ -2,16 +2,14 @@
 // Motion timings. styles.css mirrors them as --motion-* and --ease-standard.
 const MOTION = { fast: 100, medium: 120, base: 160, large: 200, ease: 'cubic-bezier(.16,1,.3,1)' };
 function motionAllowed() { return !UI_MEDIA.reducedMotion.matches; }
-/* WebKit dates an animation from the last frame before the task that starts it, and the first frame of new content can take
-   long to draw, so after a slow tap most of a short motion is over before it shows. These wait on their first keyframe
-   until that frame is on screen. Returns the animations. */
+/* WebKit counts an animation from before the task that starts it, so a slow task eats a short motion. These hold their
+   first keyframe until it is on screen. */
 function playOncePainted(animations) {
   animations.forEach(animation => { animation.pause(); animation.currentTime = 0; });
   requestAnimationFrame(() => requestAnimationFrame(() => animations.forEach(animation => { if (animation.playState === 'paused') animation.play(); })));
   return animations;
 }
-/* A segmented control's raised block slides to the side just chosen. Most redraws rebuild the control in its final state,
-   where a CSS transition would never run. */
+// Slides a segmented control's raised block to the side just chosen (most redraws rebuild it, so CSS cannot).
 function slideSegment(segment, toSecond) {
   if (!motionAllowed()) return;
   playOncePainted([segment.animate({ transform: toSecond ? ['translateX(0)', 'translateX(100%)'] : ['translateX(100%)', 'translateX(0)'] },
@@ -189,9 +187,8 @@ function animateListChange(change) {
   change();
   if (renderedPage === from) playListChange(before);
 }
-/* A dialog's list of rows (期望模板, 存档) is rebuilt on every change. Called before the rebuild; the returned call, after
-   it, plays what changed: kept rows glide from where they were, new ones fade in, and the list's own height follows.
-   A second rebuild in mid-motion (saving a slot redraws twice) goes on from what is on screen. */
+/* Called before a dialog's rows (期望模板, 存档) are rebuilt; the returned call, after it, plays the change: kept rows
+   glide, new ones fade in, and the list's height follows. */
 function captureRows(list) {
   const read = () => {
     const box = list.querySelector('ul'), frame = box?.getBoundingClientRect();
@@ -202,7 +199,6 @@ function captureRows(list) {
   const before = read();
   return () => {
     const after = read(), options = { duration: MOTION.base, easing: MOTION.ease };
-    // To or from 暂无模板 there is nothing to follow.
     if (!before.box || !after.box) { list.firstElementChild?.animate({ opacity: [0, 1] }, options); return; }
     // A list longer than its dialog keeps its height, so the scroll position holds.
     const scroll = list.closest('.expectation-body'), fits = scroll.scrollHeight <= scroll.clientHeight + 1;
@@ -765,15 +761,13 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
     if (node.type==='not') return `<div class="rule-group depth-${depth%3}" data-path="${path}"><div class="rule-group-head"><b>非 · 不满足</b><button data-unnegate="${path}">取消取反</button>${action}</div>${editor(node.child,path?`${path}.child`:'child',depth+1)}</div>`;
     return `<div class="rule-group depth-${depth%3}" data-path="${path}"><div class="rule-group-head"><select data-field="type" aria-label="组合方式">${options([['all','与 · 全部满足'],['any','或 · 任一满足']],node.type)}</select><button data-negate="${path}">取反</button>${action}</div>${node.children.map((n,i)=>editor(n,`${path?path+'.':''}children.${i}`,depth+1)).join('')}<div class="rule-add"><select data-add="${path}" aria-label="添加条件"><option value="">＋ 添加条件</option><option value="stat">属性提升</option><option value="total">总点数</option><option value="all">条件组</option></select></div></div>`;
   }
-  // The rule's conditions as drawn. Each is known by its node in the rule, since its path changes with the edits around it.
+  // Conditions are known by their node in the rule, since paths change with the edits around them.
   const ruleEditor = dialog.querySelector('[data-rule-editor]');
   let drawnParts = new Map();
   function ruleParts() {
     return new Map([...ruleEditor.querySelectorAll('[data-path]')].map(node => [nodeAt(node.dataset.path), node]));
   }
-  /* Called before the rule is redrawn; the returned call, after it, plays what changed, as captureRows does for a list:
-     kept conditions glide from where they were and new ones fade in. The dialog's size and the buttons that add stand
-     still at once, so the next click finds them. */
+  // captureRows for the rule's conditions. The dialog's size and the adding buttons stand still, so the next click finds them.
   function captureRule() {
     if (!motionAllowed() || !ruleEditor.childElementCount) return () => {};
     const place = node => { const box = node.getBoundingClientRect(), frame = ruleEditor.getBoundingClientRect(); return { x: box.left - frame.left, y: box.top - frame.top }; };
@@ -781,7 +775,6 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
     return () => {
       const options = { duration: MOTION.base, easing: MOTION.ease }, moved = new Map(), faded = new Set();
       const kept = new Set([...drawnParts].filter(([key]) => before.has(key)).map(([, node]) => node));
-      // Measured before anything plays; an outer part comes before those inside it.
       const parts = [...drawnParts].map(([key, node]) => ({ node, old: before.get(key), now: place(node) }));
       const fade = (node, from = 0) => node.animate({ opacity: [from, 1] }, options);
       if (!parts.length) fade(ruleEditor.firstElementChild);
@@ -802,7 +795,6 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
         if (Math.abs(x) > .5 || Math.abs(y) > .5) node.animate({ transform: [`translate(${x}px, ${y}px)`, 'none'] }, options);
         if (old.opacity < 1) fade(node, old.opacity);
       }
-      // A condition coming up from below must not make the dialog scroll.
       if (moved.size) ruleEditor.animate({ overflow: ['clip', 'clip'] }, options);
     };
   }
