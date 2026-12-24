@@ -489,12 +489,15 @@ function portrait(c, kind = 'small', sizes = kind === 'narrow' ? '116px' : '56px
   return `<img draggable="false" src="${versioned(c.image)}" alt="" loading="lazy" decoding="async">`;
 }
 let renderedPage = null;
-function fadeInPage() {
+/* samePage: the page stays and its record is another one (补录上一级). */
+function fadeInPage(samePage = false) {
   // The phone layout swaps pages at once, as iOS does: a fade from blank read as a flash on the way back to step 3.
-  if (!motionAllowed() || UI_MEDIA.mobileShell.matches) return;
+  // Within one page nothing else tells the two apart there, so it does fade, from partly visible.
+  const phone = UI_MEDIA.mobileShell.matches;
+  if (!motionAllowed() || (phone && !samePage)) return;
   app.getAnimations().forEach(animation => { if (animation.id === 'page-in') animation.cancel(); });
   // Opacity only: a transform on #app would re-anchor the floating selection bar.
-  app.animate({ opacity: [0, 1] }, { id: 'page-in', duration: MOTION.medium, easing: 'ease-out' });
+  app.animate({ opacity: [phone ? .4 : 0, 1] }, { id: 'page-in', duration: MOTION.medium, easing: 'ease-out' });
 }
 function render() {
   settleInlineEdit();
@@ -1564,9 +1567,7 @@ app.addEventListener('change', e => {
   const segment = app.querySelector('.route-segment');
   if (!segment) return;
   segment.querySelector('input:checked').focus({ preventScroll: true });
-  if (!motionAllowed()) return;
-  segment.animate({ transform: other ? ['translateX(0)', 'translateX(100%)'] : ['translateX(100%)', 'translateX(0)'] },
-    { duration: MOTION.large, easing: MOTION.ease, pseudoElement: '::before' });
+  slideSegment(segment, other);
 });
 app.addEventListener('change', e => {
   if (e.target.name !== 'part3') return;
@@ -1577,10 +1578,7 @@ app.addEventListener('change', e => {
   if (!segment) return;
   // Most pages rebuild the control, so hand keyboard users back the new one.
   segment.querySelector('input:checked').focus({ preventScroll: true });
-  // The rebuilt control starts at its final state, so a CSS transition would never run.
-  if (!motionAllowed()) return;
-  segment.animate({ transform: on ? ['translateX(0)', 'translateX(100%)'] : ['translateX(100%)', 'translateX(0)'] },
-    { duration: MOTION.large, easing: MOTION.ease, pseudoElement: '::before' });
+  slideSegment(segment, on);
 });
 // Pages of this site follow each other: a save in one is taken up by the others. It waits while this page is
 // mid-gesture, in a dialog or typing, so nothing it holds goes stale, and applies on the next calm moment.

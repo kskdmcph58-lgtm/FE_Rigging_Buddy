@@ -2,6 +2,13 @@
 // Motion timings. styles.css mirrors them as --motion-* and --ease-standard.
 const MOTION = { fast: 100, medium: 120, base: 160, large: 200, ease: 'cubic-bezier(.16,1,.3,1)' };
 function motionAllowed() { return !UI_MEDIA.reducedMotion.matches; }
+/* A segmented control's raised block slides to the side just chosen. Most redraws rebuild the control in its final state,
+   where a CSS transition would never run. */
+function slideSegment(segment, toSecond) {
+  if (!motionAllowed()) return;
+  segment.animate({ transform: toSecond ? ['translateX(0)', 'translateX(100%)'] : ['translateX(100%)', 'translateX(0)'] },
+    { duration: MOTION.large, easing: MOTION.ease, pseudoElement: '::before' });
+}
 // The dialog's result is already delivered; it stays only for its CSS fade and ignores input.
 function retireDialog(dialog) {
   if (motionAllowed()) setTimeout(() => dialog.remove(), MOTION.fast + 40);
@@ -752,13 +759,64 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
     if (node.type==='not') return `<div class="rule-group depth-${depth%3}" data-path="${path}"><div class="rule-group-head"><b>非 · 不满足</b><button data-unnegate="${path}">取消取反</button>${action}</div>${editor(node.child,path?`${path}.child`:'child',depth+1)}</div>`;
     return `<div class="rule-group depth-${depth%3}" data-path="${path}"><div class="rule-group-head"><select data-field="type" aria-label="组合方式">${options([['all','与 · 全部满足'],['any','或 · 任一满足']],node.type)}</select><button data-negate="${path}">取反</button>${action}</div>${node.children.map((n,i)=>editor(n,`${path?path+'.':''}children.${i}`,depth+1)).join('')}<div class="rule-add"><select data-add="${path}" aria-label="添加条件"><option value="">＋ 添加条件</option><option value="stat">属性提升</option><option value="total">总点数</option><option value="all">条件组</option></select></div></div>`;
   }
+  /* The rule's parts as drawn. Each is known by what it shows in the rule, since its path changes with the edits around
+     it: a condition by its node, a group's 添加条件 by the group's list, and the button below them all by name. */
+  const ruleEditor = dialog.querySelector('[data-rule-editor]');
+  let drawnParts = new Map();
+  function ruleParts() {
+    const parts = new Map();
+    if (!rule) return parts;
+    ruleEditor.querySelectorAll('[data-path]').forEach(node => {
+      const shown = nodeAt(node.dataset.path);
+      parts.set(shown, node);
+      if (shown.children) parts.set(shown.children, node.lastElementChild);
+    });
+    parts.set('wrap', ruleEditor.querySelector('[data-wrap]'));
+    return parts;
+  }
+  /* Called before the rule is redrawn; the returned call, after it, plays what changed, as captureRows does for a list:
+     kept parts glide from where they were, new ones fade in, and the editor's height follows. */
+  function captureRule() {
+    if (!motionAllowed() || !ruleEditor.childElementCount) return () => {};
+    const place = node => { const box = node.getBoundingClientRect(), frame = ruleEditor.getBoundingClientRect(); return { x: box.left - frame.left, y: box.top - frame.top }; };
+    const height = ruleEditor.getBoundingClientRect().height, body = ruleEditor.closest('.expectation-body');
+    const before = new Map([...drawnParts].map(([key, node]) => [key, { ...place(node), opacity: Number(getComputedStyle(node).opacity) }]));
+    return () => {
+      const options = { duration: MOTION.base, easing: MOTION.ease }, moved = new Map(), faded = new Set();
+      const kept = new Set([...drawnParts].filter(([key]) => before.has(key)).map(([, node]) => node));
+      // Measured before anything plays; an outer part comes before those inside it.
+      const parts = [...drawnParts].map(([key, node]) => ({ node, old: before.get(key), now: place(node) }));
+      const toHeight = ruleEditor.getBoundingClientRect().height, fits = body.scrollHeight <= body.clientHeight + 1;
+      const fade = (node, from = 0) => node.animate({ opacity: [from, 1] }, options);
+      if (!parts.length) fade(ruleEditor.firstElementChild);
+      for (const { node, old, now } of parts) {
+        const outer = node.parentElement.closest('[data-path]'), carried = moved.get(outer) || { x: 0, y: 0 };
+        if (faded.has(outer)) { faded.add(node); continue; }
+        if (!old) {
+          moved.set(node, carried);
+          // A group put around kept conditions must not blink them: only its own frame and head come in.
+          if ([...node.querySelectorAll('[data-path]')].some(inner => kept.has(inner))) {
+            node.animate([{ backgroundColor: 'transparent', borderColor: 'transparent' }, {}], options);
+            fade(node.firstElementChild);
+          } else { faded.add(node); fade(node); }
+          continue;
+        }
+        const move = { x: old.x - now.x, y: old.y - now.y }, x = move.x - carried.x, y = move.y - carried.y;
+        moved.set(node, move);
+        if (Math.abs(x) > .5 || Math.abs(y) > .5) node.animate({ transform: [`translate(${x}px, ${y}px)`, 'none'] }, options);
+        if (old.opacity < 1) fade(node, old.opacity);
+      }
+      if (fits && Math.abs(height - toHeight) > 1) ruleEditor.animate({ height: [`${height}px`, `${toHeight}px`], overflow: ['clip', 'clip'] }, options);
+    };
+  }
   function draw() {
     closeStyledSelect();
+    const playRule = captureRule();
     const focused = document.activeElement;
     const focusPath = focused?.closest('[data-path]')?.dataset.path;
     const focusField = focused?.dataset.field || (focused?.classList.contains('select-trigger') ? focused.previousElementSibling?.dataset.field : undefined);
     const focusAdd = focused?.classList.contains('select-trigger') ? focused.previousElementSibling?.dataset.add : undefined;
-    dialog.querySelector('[data-rule-editor]').innerHTML = rule ? editor(rule) + '<button class="wrap-rule" data-wrap>将当前规则放入新条件组</button>' : `<div class="rule-empty"><p>${isTemplate ? '尚未设置条件' : '未设置，使用默认判定'}</p><button data-enable class="primary">设置条件</button></div>`;
+    ruleEditor.innerHTML = rule ? editor(rule) + '<button class="wrap-rule" data-wrap>将当前规则放入新条件组</button>' : `<div class="rule-empty"><p>${isTemplate ? '尚未设置条件' : '未设置，使用默认判定'}</p><button data-enable class="primary">设置条件</button></div>`;
     dialog.querySelector('.rule-preview div').innerHTML=ruleMarkup(rule);
     const size = M.ruleSize(rule);
     refreshTools?.();
@@ -772,6 +830,8 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
       select.querySelector('[value="all"]').disabled = size.nodes + 2 > M.limits.ruleNodes || depth + 2 > M.limits.ruleDepth;
     });
     enhanceSelects(dialog);
+    drawnParts = ruleParts();
+    playRule();
     if (focusField && focusPath !== undefined) dialog.querySelector(`[data-path="${focusPath}"] > select[data-field="${focusField}"], [data-path="${focusPath}"] > .rule-group-head > select[data-field="${focusField}"]`)?.nextElementSibling?.focus({preventScroll:true});
     if (focusAdd !== undefined) dialog.querySelector(`select[data-add="${focusAdd}"]`)?.nextElementSibling?.focus({preventScroll:true});
   }
@@ -781,6 +841,7 @@ function openRuleEditor({ title, subtitle, initialRule, mixed, hasSource, templa
     const size = M.ruleSize(rule);
     if (size.nodes <= M.limits.ruleNodes && size.depth <= M.limits.ruleDepth) return true;
     rule = previous;
+    drawnParts = ruleParts();
     dialog.querySelector('.editor-error').textContent = '条件过多或层级过深，请简化';
     return false;
   }

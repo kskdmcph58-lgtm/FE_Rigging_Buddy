@@ -465,9 +465,15 @@ function selectSheetTab(dialog, id) {
   for (const tab of dialog.querySelectorAll('.sheet-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
 }
 /* A tab's content change: the sheet eases to its new height like any sheet resize (EXAM_RESIZE) while the new view fades
-   in (motion-fade-in's timing). Phones only; Reduce Motion and the desktop change at once. */
+   in (motion-fade-in's timing). The desktop dialog keeps its size, so there the view only fades; Reduce Motion changes at
+   once. */
 function switchSheetView(dialog, change, shown) {
-  if (!dialog.classList.contains('better-mobile') || !motionAllowed()) { change(); return; }
+  if (!motionAllowed()) { change(); return; }
+  if (!dialog.classList.contains('better-mobile')) {
+    change();
+    for (const node of shown) node.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' });
+    return;
+  }
   const from = dialog.getBoundingClientRect().height;
   dialog.getAnimations().forEach(animation => { if (animation.id === 'sheet-view') animation.cancel(); });
   change();
@@ -1554,12 +1560,16 @@ function examDialog(item, c, stats) {
         }, on ? [col] : [...dialog.querySelectorAll('.exam-col')]);
       };
       dialog.addEventListener('change', e => {
-        const name = e.target.closest('[data-switch]')?.dataset.switch, value = e.target.dataset.value;
-        if (name === 'mode') setMode(value);
-        else if (name === 'basis' && value !== basisKind) { basisKind = value; redraw(); }
+        const segment = e.target.closest('[data-switch]'), name = segment?.dataset.switch, value = e.target.dataset.value;
+        const second = e.target.value === 'other';
+        if (name === 'mode' && value !== mode) { setMode(value); slideSegment(segment, second); }
+        else if (name === 'basis' && value !== basisKind) { basisKind = value; redraw(); slideSegment(segment, second); }
         else if (name === 'show' && value !== show) {
           show = value;
           draw();
+          slideSegment(col.querySelector('[data-switch="show"]'), second);
+          // Only the compared cards' figures change.
+          if (motionAllowed()) col.querySelectorAll('.growth-node:not(.growth-base) b').forEach(b => b.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' }));
           col.querySelector(`[data-switch="show"] [data-value="${show}"]`).focus({ preventScroll: true });
         }
       });

@@ -44,6 +44,7 @@ function startInsertion() {
   if (!window.RiggingActions.canInsertBefore(item, anchor)) return;
   activeRecord = takeRecordDraft(d.id, { insertBefore: anchor.id }) || window.RiggingActions.newInsertDraft(state, d.id, anchor.id, char(d.id).part3Only === true);
   render(); window.scrollTo(0, 0);
+  fadeInPage(true);
 }
 function saveRecord(next) {
   const d = activeRecord;
