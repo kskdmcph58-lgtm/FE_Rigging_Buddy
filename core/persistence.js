@@ -20,8 +20,9 @@ window.RiggingPersistence = (() => {
 
   /* `key` may be a function: the save slot this tab uses (core/slots.js). `shared` is data kept under its own
      key for every slot (the expectation templates): {serialize, write, last}; it is written before the slot, so
-     moving it out of an old save never loses it. `onSaved(previous, serialized)` follows a successful write. */
-  function create({ runtime, key, getStorage, serialize, shared, onIssue, onRestore, onSaved }) {
+     moving it out of an old save never loses it. `isGone()` is true once another page deleted this page's slot;
+     nothing is written to it then. `onSaved(previous, serialized)` follows a successful write. */
+  function create({ runtime, key, getStorage, serialize, shared, isGone, onIssue, onRestore, onSaved }) {
     const keyOf = typeof key === 'function' ? key : () => key;
     function schedule() {
       if (!runtime.ready || runtime.blocked) return;
@@ -35,6 +36,7 @@ window.RiggingPersistence = (() => {
         const extra = shared ? shared.serialize() : null, extraChanged = Boolean(shared) && extra !== shared.last;
         if (serialized === runtime.lastSave && !extraChanged && !runtime.issue && replace !== true) return true;
         if (extraChanged) { shared.write(extra); shared.last = extra; }
+        if (isGone?.()) return false;
         // No tab conflict: another page's save reaches this one through the storage event (app.js), and the
         // latest write wins.
         const previous = runtime.lastSave;
