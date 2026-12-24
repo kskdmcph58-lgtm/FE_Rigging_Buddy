@@ -4937,14 +4937,12 @@ html[data-input-mode="keyboard"] .tier-slider:focus { box-shadow:0 0 0 2px var(-
 .better-mobile .better-card { flex:none; width:156px; cursor:default; }
 /* 其他选择 only: a long class list scrolls past its card until the two leave together.
    考试推荐 cards scroll normally with their paired class boxes. */
-.better-mobile .better-side-others .better-card { position:sticky; top:0; }
+.better-mobile .better-side-others { container-type:inline-size; }
+.better-mobile .better-side-others .better-card { position:sticky; top:0; z-index:1; }
+/* The class box's top edge, drawn by the card: it waits beside the card while the list scrolls away under it and leaves
+   with the card. Its shadow hides the list above it and outside the round corners. */
+.better-mobile .better-side-others .better-card::after { content:''; position:absolute; top:-1px; left:calc(100% + 7px); box-sizing:border-box; width:calc(100cqw - 162px); height:11px; border:1px solid; border-color:inherit; border-bottom:0; border-radius:10px 10px 0 0; box-shadow:0 0 0 40px var(--surface-dialog); clip-path:inset(-12px 0 0); pointer-events:none; }
 .better-mobile .better-ridebox { flex:1; min-width:0; overflow:visible; gap:0; padding:2px 8px; }
-/* The class box's top edge stops where the card's does and its list scrolls away under it: the pseudo-element is that
-   edge, and its shadow hides the list in the gap above and outside the round corners. It stops 11px short of the
-   box's bottom, so both rounded ends stay whole as the box leaves. */
-.better-mobile .better-side-others .better-ridebox { display:flex; flex-direction:column; }
-.better-mobile .better-side-others .better-ridebox::before { content:''; position:sticky; top:0; z-index:1; flex:none; box-sizing:border-box; height:11px; margin:-3px -9px 8px; border:1px solid; border-color:inherit; border-bottom:0; border-radius:10px 10px 0 0; box-shadow:0 0 0 40px var(--surface-dialog); clip-path:inset(-12px 0 0); pointer-events:none; }
-.better-mobile .better-side-others .better-entry:not([hidden], :not([hidden]) ~ *) { margin-top:-16px; }
 .better-mobile .better-root .better-ridebox { gap:6px; padding:8px; }
 .better-mobile .tier-filter { display:none; }
 .better-mobile .better-root { display:grid; grid-template-columns:156px minmax(0,1fr); grid-template-rows:auto 1fr; column-gap:6px; row-gap:12px; align-items:start; }
