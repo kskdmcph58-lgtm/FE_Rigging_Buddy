@@ -3,6 +3,223 @@
    Visual language: the game's colours, fonts and content frames (portraits, cards, stats) stay;
    tool chrome follows iOS conventions — a navigation bar with a large title, grouped controls,
    bottom toolbars inside the safe area, sheets for menus, and 44px hit areas around compact visuals. */
+@media (width <= 600px) {
+  :is(.part3-segment,.route-segment) {
+    font-size: 12px;
+  }
+  /* 44px tap height, as the buttons on these rows have. */
+  :is(.part3-segment,.route-segment) input {
+    inset: -6px 0;
+    height: calc(100% + 12px);
+  }
+  header {
+    height: 85px;
+    padding: 0 20px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .brand-mark {
+    font-size: 30px;
+  }
+  .save-status {
+    max-width: 105px;
+    font-size: 10px;
+    text-align: right;
+  }
+  main {
+    padding: 30px 16px 40px;
+  }
+  h1 {
+    font-size: 27px;
+    letter-spacing: 0;
+  }
+  .heading p {
+    font-size: 12px;
+  }
+  footer {
+    flex-direction: column;
+    gap: 8px;
+    padding: 22px 16px;
+  }
+}
+@media (max-width:800px) {
+  .actions {
+    justify-content: flex-start;
+  }
+}
+@media (width <= 600px) {
+  .initial-level-form {
+    gap: 5px;
+  }
+  .big-level {
+    font-size: 42px;
+  }
+  /* Clear of a sheet's buttons. */
+  #notice[popover] {
+    bottom: calc(88px + env(safe-area-inset-bottom,0px));
+  }
+  .confirm-description {
+    padding: 0 16px 20px;
+  }
+  header {
+    padding-inline: 16px;
+  }
+  .summary-top>.summary-controls .selection-toolbar-anchor { order:3; flex:none; width:auto; min-width:0; margin-top:0; }
+  .summary-page .summary-top .selection-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  .summary-page .summary-top .selection-toolbar>[data-action="multi-select"] { grid-column:3; grid-row:1; justify-self:end; }
+  .summary-page .summary-top .selection-toolbar>.selection-count { grid-column:2; grid-row:1; justify-self:end; }
+  .summary-page .summary-top .selection-toolbar>[data-action="delete-selected-characters"] { grid-column:1; grid-row:1; justify-self:start; margin-left:0; }
+  .summary-page:not(.multi-select-mode) .summary-top .selection-toolbar { grid-template-columns:minmax(0,1fr); }
+  .summary-page:not(.multi-select-mode) .summary-top .selection-toolbar>[data-action="multi-select"] { grid-column:1; }
+  .summary-page:not(.multi-select-mode) .summary-top .selection-toolbar>.selection-count { display:none; }
+  .summary-page.multi-select-mode .summary-top>.summary-controls .selection-toolbar-anchor { flex:0 0 100%; width:100%; }
+  .initial-level:not(:has(input))::after {
+    margin-left: 4px;
+  }
+  /* Taller field for touch; it stays on the text line. */
+  .level-field {
+    height: 30px;
+  }
+  #selected-count {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .initial-pencil {
+    margin-left: 4px;
+  }
+  .selection-toolbar {
+    gap: 8px;
+  }
+  .levels-page .selection-toolbar:not(:has(.selection-actions:not([hidden]))) {
+    margin: 0;
+  }
+  .levels-page .setup-toolbar .selection-toolbar-anchor { grid-column:3; grid-row:1; min-width:0; margin:0; }
+  .levels-page.multi-select-mode .setup-toolbar .selection-toolbar-anchor { grid-column:1 / -1; }
+  .levels-page .setup-toolbar .selection-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  .levels-page .setup-toolbar .selection-toolbar>[data-action="multi-select"] { grid-column:3; grid-row:1; justify-self:end; }
+  .levels-page .setup-toolbar .selection-toolbar>.selection-count { grid-column:2; grid-row:1; justify-self:end; }
+  .levels-page .setup-toolbar .selection-toolbar>[data-action="delete-selected-characters"] { grid-column:1; grid-row:1; justify-self:start; margin-left:0; }
+}
+@media (max-width:800px) {
+  .summary-controls .selection-toolbar-anchor {
+    order: 2;
+  }
+}
+@media (width <= 600px) {
+  .setup-toolbar .selection-toolbar-anchor {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .selection-actions {
+    gap: 8px;
+  }
+  .selection-toolbar button,.expectation-dialog button:not([role="option"]) {
+    position: relative;
+    min-height: var(--control-height);
+    padding-block: 7px;
+    line-height: 20px;
+  }
+  .selection-toolbar button::after,.expectation-dialog button:not([role="option"])::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .row-select::before {
+    content: '';
+    box-sizing: border-box;
+    position: absolute;
+    inset: 12px;
+    border: 1px solid var(--muted);
+    border-radius: 5px;
+    background: var(--surface-field);
+  }
+  .row-select[aria-pressed="true"]::before {
+    border-color: var(--gold);
+    background: var(--gold);
+  }
+  .row-select svg {
+    position: absolute;
+    left: 13px;
+    top: 13px;
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (width < 1750px) {
+  .summary-controls .selection-toolbar-anchor {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .setup-toolbar .selection-toolbar-anchor {
+    width: 100%;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .selection-toolbar,
+  .selection-toolbar:has(>[data-action="delete-selected-characters"]) {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .selection-toolbar>[data-action="multi-select"],
+  .selection-toolbar:has(>[data-action="delete-selected-characters"])>[data-action="multi-select"] {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+  .selection-toolbar>.selection-count,
+  .selection-toolbar:has(>[data-action="delete-selected-characters"])>.selection-count {
+    grid-column: 2;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .selection-toolbar>[data-action="delete-selected-characters"] {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .selection-toolbar>.selection-actions {
+    grid-column: 1/-1;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .levels-page .selection-toolbar>.selection-actions { flex-wrap: wrap; }
+  .selection-toolbar button {
+    padding-inline: 10px;
+  }
+  .selection-toolbar.selection-single-row {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .selection-toolbar.selection-single-row>.selection-actions,
+  .selection-toolbar.selection-single-row>.selection-count,
+  .selection-toolbar.selection-single-row>button {
+    flex: 0 0 auto;
+  }
+  .selection-toolbar.selection-single-row>[data-action="delete-selected-characters"] {
+    margin-left: auto;
+  }
+  .selection-toolbar-anchor.is-floating .selection-toolbar {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+  /* No room beside the buttons here: it keeps its own centred line above them.
+   The side margins fill that line, so nothing else can share it. */
+  .toolbar,.select-page>.toolbar,.summary-top {
+    flex-wrap: wrap;
+  }
+  .toolbar>.part3-segment,.summary-top>.part3-segment {
+    order: -2;
+    margin-inline: calc(50% - 75px);
+  }
+}
 @media (width < 1750px) {
   :root {
     --m-gutter: 16px;

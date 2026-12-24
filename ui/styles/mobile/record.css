@@ -4,6 +4,299 @@
    Layout: an iOS detail view. Header (who, target level, class and mount), the stat grid, then the
    hint, the expectation link and the rating in the thumb zone, with the save bar pinned inside the
    bottom safe area. Short landscape screens use two columns so nothing scrolls under the bar. */
+@media (max-width:800px) {
+  .record-layout {
+    grid-template-columns: 230px 1fr;
+    gap: 16px;
+  }
+  .hero {
+    padding: 20px;
+  }
+  .hero>img {
+    width: 160px;
+    height: 160px;
+  }
+  .stat-panel {
+    padding: 20px;
+  }
+  .stats {
+    gap: 0 12px;
+  }
+}
+@media (width <= 600px) {
+  .record-layout {
+    display: block;
+  }
+  .hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    margin-bottom: 16px;
+    padding: 20px;
+  }
+  .hero>img {
+    width: 125px;
+    height: 125px;
+    margin: 0;
+  }
+  .hero h2 {
+    font-size: 20px;
+    margin: 10px 0;
+  }
+  .hero .eyebrow {
+    font-size: 9px;
+  }
+  .hero p {
+    margin-bottom: 0;
+  }
+  .stat-panel {
+    padding: 22px;
+  }
+  .stat {
+    padding: 14px 8px;
+  }
+  .record-actions button {
+    font-size: 12px;
+  }
+  main.record-page {
+    padding: 12px 16px 16px;
+    min-height: calc(100dvh - 85px);
+  }
+  .record-page .stat-panel {
+    padding: 16px 22px;
+  }
+  .record-page .stat-heading {
+    padding-bottom: 12px;
+  }
+  .record-character {
+    gap: 8px;
+  }
+  .record-character img {
+    width: 36px;
+    height: 36px;
+  }
+  .stat-heading .record-character h2 {
+    font-size: 16px;
+  }
+  .stat-heading>span {
+    font-size: 20px;
+  }
+  .record-page .stats {
+    margin-top: 8px;
+  }
+  .record-page .ratings {
+    margin-top: 10px;
+    gap: 12px;
+  }
+  .record-page .ratings button {
+    padding: 8px;
+    min-height: var(--touch-target-min);
+  }
+  .record-page .ratings span {
+    font-size: 22px;
+  }
+  .record-page .record-actions {
+    margin-top: 12px;
+    gap: 10px;
+  }
+  .record-page .record-actions button {
+    min-height: var(--touch-target-min);
+    padding: 10px 8px;
+  }
+}
+@media (width > 600px) and (max-width:800px) {
+  .record-layout {
+    grid-template-columns: 230px 1fr;
+    gap: 16px;
+  }
+}
+@media (width <= 600px) {
+  .record-layout>.hero {
+    display: none;
+  }
+  .record-page .back {
+    min-height: 36px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+  .record-page .stats {
+    grid-auto-rows: 51px;
+  }
+  .record-page .stat {
+    height: 51px;
+    font-size: 20px;
+  }
+  .record-page .stat b {
+    font-size: 20px;
+  }
+  .record-chip .stat-line {
+    flex-wrap: wrap;
+  }
+}
+@media (width < 1750px) {
+  body:has(main.record-page)>header {
+    display: none;
+  }
+  main.record-page {
+    min-height: 100dvh;
+  }
+  .record-page .record-layout {
+    display: block;
+    max-width: 600px;
+    margin-inline: auto;
+  }
+  .record-page .record-layout>.hero {
+    display: none;
+  }
+  .record-page .stat-heading .record-character {
+    display: flex;
+  }
+  .record-page .record-level-current,
+  .record-page .heading-growth {
+    display: none;
+  }
+  .record-page .record-level-transition {
+    display: inline;
+    white-space: nowrap;
+  }
+  .record-page .record-target-level {
+    display: block;
+    color: var(--gold);
+    font: 28px/1.2 var(--font-level-up);
+  }
+  .record-page .stats-growth {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: flex-end;
+    padding-inline: 8px;
+    color: var(--gold);
+    gap: 3px;
+  }
+}
+@media (max-width:1100px) and (height <= 500px) and (orientation:landscape) and (pointer:coarse),
+      (width <= 600px) and (height <= 500px) and (orientation:landscape) {
+  main.record-page {
+    padding: 8px 12px;
+  }
+  .record-page .back {
+    min-height: 32px;
+    height: 32px;
+    padding: 5px 10px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .record-page .record-layout {
+    max-width: none;
+  }
+  .record-page .stat-panel {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) clamp(210px,30vw,260px);
+    grid-template-rows: minmax(40px,auto) auto auto auto;
+    gap: 8px 16px;
+    padding: 10px;
+  }
+  .record-page .stat-heading {
+    grid-column: 2;
+    grid-row: 1;
+    border: 0;
+    padding: 0;
+  }
+  .record-page .record-character {
+    gap: 8px;
+  }
+  .record-page .record-character img {
+    width: 36px;
+    height: 36px;
+  }
+  .record-page .stat-heading .record-character h2 {
+    font-size: 16px;
+  }
+  .record-page .record-level {
+    margin-top: 2px;
+  }
+  .record-page .stats {
+    grid-column: 1;
+    grid-row: 1/5;
+    grid-template-rows: repeat(5,minmax(36px,1fr));
+    grid-auto-rows: 36px;
+    align-content: stretch;
+    gap: 0 16px;
+    margin: 0;
+  }
+  .record-page .stat {
+    min-height: 36px;
+    height: 100%;
+    padding: 6px 8px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .record-page .rating-rule-note {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+  .record-page .ratings {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 0;
+    gap: 8px;
+  }
+  .record-page .ratings button {
+    min-height: 40px;
+    padding: 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .record-page .ratings .rating-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .record-page .record-actions {
+    grid-column: 2;
+    grid-row: 4;
+    flex-direction: column;
+    margin: 0;
+    gap: 8px;
+  }
+  .record-page .record-actions button {
+    flex: none;
+    min-height: 40px;
+    padding: 8px;
+  }
+}
+@media (width > 600px) and (max-width:1000px) and (pointer:fine) {
+  /* Two steady rows, so changing the mount never moves the class. */
+  .stat-heading { flex-wrap:wrap; }
+  .stat-heading:has(>.heading-ride:not(:empty))>.profession-field.can-edit { flex-basis:100%; justify-content:flex-start; }
+  .ride-field { gap:4px; padding:0 2px; }
+  .ride-field .game-text { font-size:15px; }
+  .ride-field .ride-icon,.ride-field .ride-level { width:26px; height:26px; }
+}
+@media (width < 1750px) {
+  .heading-ride { display:none; }
+  .note-ride:not(:empty) { display:block; min-width:0; margin-block:-6px; }
+  .note-ride .ride-field { position:relative; min-height:32px; padding:0 2px; gap:4px; }
+  .note-ride .ride-field::after { content:''; position:absolute; inset:-6px 0; }
+  .note-ride .ride-icon { width:24px; height:24px; }
+  .note-ride .ride-level { width:24px; height:24px; }
+  .note-ride .game-text { font-size:15px; }
+  .note-ride .ride-none { font-size:13px; }
+}
+@media (width <= 600px) {
+  .stat-heading>.profession-field { order:1; margin:0 auto; max-width:108px; font-size:11px; padding:4px; }
+  .stat-heading>.profession-field.can-edit { position:relative; min-height:28px; padding:4px 7px; border:1px solid var(--control-line); border-radius:6px; background:#ffffff06; color:var(--text); }
+  .stat-heading>.profession-field.can-edit::before { content:''; position:absolute; inset:-8px -4px; }
+  .stat-heading>.profession-field.can-edit:hover { background:#ffffff0c; }
+  .stat-heading>.profession-field.can-edit:active { background:#ffffff14; }
+  .stat-heading>.profession-field img { display:none; }
+  .stat-heading>.record-character { flex-shrink:0; }
+  .stat-heading>.record-target-level { order:2; }
+  .stat-heading>.heading-growth { margin:0; }
+}
 @media (width < 1750px) {
   /* One screen, locked: the page never scrolls; the expectation text gives up space first. */
   /* The document is locked too, as for step 3 (html.m-fit): the global body min-height is 100vh, which on iOS
