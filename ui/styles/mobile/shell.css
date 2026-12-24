@@ -91,7 +91,7 @@
   .m-header.m-collapsed .m-nav-title,
   .m-nav-title:has(.m-nav-brand) { opacity: 1; }
   /* Step 3's title: the brand, in the header's own display face. */
-  .m-nav-brand { display: inline-flex; align-items: center; gap: 8px; font: 400 18px/22px var(--font-display); }
+  .m-nav-brand { display: flex; align-items: center; gap: 8px; font: 400 18px/22px var(--font-display); }
   .m-nav-brand svg { flex: none; color: var(--gold); }
   /* The page title is not shown; it stays in the page as its heading for screen readers. */
   body>.m-large-title {
