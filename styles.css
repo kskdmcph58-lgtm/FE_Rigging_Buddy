@@ -5009,8 +5009,7 @@ html[data-input-mode="keyboard"] .level-thumb:focus { box-shadow:0 0 0 1px var(-
 /* A narrow layout in a wide window stays a column, not stretched; phones keep the full-width sheet. */
 @media (width > 600px) { .better-dialog.exam-dialog.better-mobile { width:min(560px,calc(100% - 24px)); max-width:calc(100% - 24px); } }
 .exam-dialog.better-mobile .exam-map { display:block; padding:12px 16px 20px; overflow-x:hidden; overflow-y:auto; }
-/* The 1px shadow covers the row where a fractional sheet height lets the scrolling cards show above the header. */
-.exam-dialog.better-mobile .exam-side { position:sticky; top:-12px; z-index:2; gap:0; margin:-12px 0 0; padding-top:12px; background:var(--surface-dialog); box-shadow:0 -1px var(--surface-dialog); }
+.exam-dialog.better-mobile .exam-side { position:sticky; top:-12px; z-index:2; gap:0; margin:-12px 0 0; padding-top:12px; background:var(--surface-dialog); }
 .exam-dialog.better-mobile .exam-collapse-caption { display:block; margin:0; padding:8px 0 12px; transform:translateY(var(--exam-caption-shift,0px)); clip-path:inset(calc(0px - var(--exam-caption-shift,0px)) 0 0); }
 .exam-dialog.better-mobile button.exam-collapse { display:inline-flex; align-items:center; gap:6px; position:relative; min-height:28px; width:auto; margin:0; padding:0; border:0; border-radius:4px; background:none; color:var(--muted); font:inherit; }
 .exam-dialog.better-mobile button.exam-collapse::after { content:''; position:absolute; inset:-4px 0; }
