@@ -98,21 +98,21 @@
   }
   function navItems() {
     const leading = [], trailing = [];
-    const find = selector => app.querySelector(selector);
+    const find = name => app.querySelector(`[data-nav="${name}"]`);
     if (page === 'select') {
-      const back = find('.toolbar [data-action="summary"]');
+      const back = find('back');
       if (back) leading.push(proxy(back, { label: '记录', icon: ICONS.back, kind: 'm-back', aria: '返回升级记录' }));
-      const undo = find('.toolbar [data-action="undo-delete"]');
+      const undo = find('undo');
       if (undo) trailing.push(proxy(undo));
-      const restore = find('.toolbar [data-action="import"]');
+      const restore = find('restore');
       if (restore) trailing.push(proxy(restore));
     } else if (page === 'levels') {
-      const back = find('.bottom-bar [data-action="select"]');
+      const back = find('back');
       if (back) leading.push(proxy(back, { label: '选择', icon: ICONS.back, kind: 'm-back', aria: '返回选择人物' }));
     } else if (page === 'summary') {
       leading.push(local('sort', { label: sortMode ? '完成' : '排序', kind: sortMode ? 'strong' : '', aria: sortMode ? '完成排序' : '调整人物顺序', pressed: sortMode }));
       trailing.push(local('settings', { label: '显示设置', icon: ICONS.settings, kind: 'icon', aria: '剧情范围、路线与兵种推荐范围', pressed: settingsOpen }));
-      const add = find('.summary-actions [data-action="select"]');
+      const add = find('add');
       if (add) trailing.push(proxy(add, { icon: ICONS.add, kind: 'icon', aria: '添加人物' }));
       trailing.push(local('more', { label: '更多', icon: ICONS.more, kind: 'icon', aria: '存档与更多操作' }));
     }
@@ -262,7 +262,6 @@
      the cards before it are above, a scroll up away. It moves there as soon as the marks change (no 1s wait:
      the desktop waits for the pointer to leave, a finger has already lifted), and comes back 5s after the user scrolls it away. Other people keep
      whatever position they were read at. */
-  const RAIL_RETURN = 5000;
   /* Column moves: long enough to be seen (iOS animates a scroll-to in about 0.3s), growing only with the log of
      the distance, so a long trip is not much slower than a short one — it simply moves faster in the middle.
      The curve starts slowly so the eye catches the column setting off, then runs and settles briefly. */
@@ -293,7 +292,7 @@
     return rail.scrollTop + chip.getBoundingClientRect().top - rail.getBoundingClientRect().top - rail.clientTop - (parseFloat(getComputedStyle(rail).paddingTop) || 0);
   }
   function restingTop(rail) {
-    const marked = [...rail.querySelectorAll('.record-chip.upgraded,.record-chip.skipped')].pop();
+    const marked = lastMarkedCard(rail);
     return marked ? cardOffset(rail, marked) : 0;
   }
   function stopColumn(rail) {
@@ -323,7 +322,7 @@
       info.timer = 0;
       if (!rail.isConnected || info.touching || !board()?.contains(rail)) return;
       scrollColumn(rail, restingTop(rail));
-    }, RAIL_RETURN);
+    }, RECORD_RETURN);
   }
   // A freshly shown board (first visit, back from the upgrade page, or out of a list mode) and every page update.
   function settleBoard() {
@@ -417,55 +416,22 @@
     // Write only on a change: most page updates leave the height as it is.
     if (app.style.getPropertyValue('--m-board-height') !== height) app.style.setProperty('--m-board-height', height);
   }
-  /* Reordering in the screen-fitted list: app.js scrolls the window while a person is dragged (near an edge, or
-     with a second finger), and the window no longer scrolls here, so the list does the same itself. */
-  function sortList() { return onSummary() && sortMode && typeof touchSort !== 'undefined' && touchSort ? app.querySelector('.journals') : null; }
-  let following = false;
-  function followSortDrag() {
-    const list = sortList();
-    if (!list) { following = false; return; }
-    const gesture = touchSort, box = list.getBoundingClientRect();
-    const delta = gesture.y < box.top + 48 ? -8 : gesture.y > box.bottom - 48 ? 8 : 0;
-    if (delta && !gesture.scrollFinger) {
-      const before = list.scrollTop;
-      list.scrollTop += delta;
-      if (list.scrollTop !== before) updateSortMarker(gesture);
-    }
-    requestAnimationFrame(followSortDrag);
-  }
-  // After app.js has started the drag (this listener is added later), follow it until it ends.
-  app.addEventListener('touchstart', () => {
-    if (following || !sortList()) return;
-    following = true;
-    requestAnimationFrame(followSortDrag);
-  });
-  // Before app.js records the second finger's new position, move the list by the distance it travelled.
-  app.addEventListener('touchmove', event => {
-    const list = sortList(), finger = list && touchSort.scrollFinger;
-    if (!finger) return;
-    const extra = [...event.touches].find(touch => touch.identifier === finger.identifier);
-    if (extra) list.scrollTop += finger.y - extra.clientY;
-  }, { capture: true, passive: true });
   /* Forecasts load as a column is scrolled: once its last card comes within a screen of the bottom of the card
      area, ten more rows are added (to LV 99). Computing rows costs next to nothing; drawing cards is what costs,
      so small steps keep every phone smooth without a button or a speed test. */
-  const FORECAST_STEP = 10;
   const extending = new Set();
-  function extendForecast(rail) {
+  function extendColumn(rail) {
     const journal = rail.closest('.journal'), id = journal?.dataset.sortId;
     if (!id || extending.has(id) || !window.RiggingSeed.ready() || document.querySelector('dialog[open]') || app.querySelector('[data-initial-form]')) return;
     const last = rail.querySelector('.record-chip:last-of-type');
     if (!last || last.getBoundingClientRect().bottom - rail.getBoundingClientRect().bottom > rail.clientHeight) return;
-    const item = state.roster.find(entry => entry.id === id);
-    if (!item) return;
-    const count = window.RiggingSeed.queueRows(state, item, char(id), forecastLengths.get(id)).length;
-    if (!count || window.RiggingSeed.rowDisplayLevel(item, count) > 99) return;
+    const count = rail.querySelectorAll('.queue-row').length;
+    if (forecastEnded(id, count)) return;
     extending.add(id);
     requestAnimationFrame(() => {
       extending.delete(id);
       if (!board() || !rail.isConnected) return;
-      forecastLengths.set(id, count + FORECAST_STEP);
-      renderSummary();
+      growForecast(id, count, FORECAST_STEP.board);
     });
   }
   function onBoardScroll(event) {
@@ -477,7 +443,7 @@
     if (railInfo.get(target)?.waiting) return;
     columnScroll.set(target.closest('.journal').dataset.sortId, target.scrollTop);
     savePositions();
-    extendForecast(target);
+    extendColumn(target);
     // The user's own scrolling (not this file's) starts, or restarts, the 5s wait to return.
     const info = railInfo.get(target);
     if (info && !info.frame && Math.abs(target.scrollTop - info.set) >= 1 && folds(target)) scheduleColumnReturn(target);
@@ -531,7 +497,7 @@
   // The slot rows stay in the desktop menu: in the shell, slots are switched in the manager (存档).
   function openMoreSheet(trigger) {
     if (document.querySelector('dialog[open]')) return;
-    const groups = [...app.querySelectorAll('.summary-actions .action-menu .menu-panel')]
+    const groups = [...app.querySelectorAll('[data-nav-menu]')]
       .map(panel => [...panel.querySelectorAll('button:not([data-slot-switch])')].map(button => ({
         label: button.dataset.sheetLabel || button.textContent.trim(),
         danger: button.classList.contains('menu-danger'),

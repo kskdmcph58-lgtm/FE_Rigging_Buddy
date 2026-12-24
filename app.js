@@ -534,7 +534,7 @@ function render() {
 }
 function renderSelect() {
   app.innerHTML =
-    `<div class="toolbar"><label class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="search" aria-label="搜索人物名字"></label>${part3Switch()}${routeSwitch()}${visibleRoster().length ? '<button data-action="summary">返回</button>' : `${storyRoster().some(item => item.deleted) ? '<button data-action="undo-delete">撤回删除</button>' : ''}<button class="import-zone" data-action="import">恢复备份</button>`}</div><div class="character-grid" id="character-grid"></div><div class="bottom-bar"><span id="selected-count"></span><button class="primary" id="choose-next" data-action="levels">下一步 · 设置等级</button></div>`;
+    `<div class="toolbar"><label class="search"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="search" aria-label="搜索人物名字"></label>${part3Switch()}${routeSwitch()}${visibleRoster().length ? '<button data-action="summary" data-nav="back">返回</button>' : `${storyRoster().some(item => item.deleted) ? '<button data-action="undo-delete" data-nav="undo">撤回删除</button>' : ''}<button class="import-zone" data-action="import" data-nav="restore">恢复备份</button>`}</div><div class="character-grid" id="character-grid"></div><div class="bottom-bar"><span id="selected-count"></span><button class="primary" id="choose-next" data-action="levels">下一步 · 设置等级</button></div>`;
   document.querySelector('#search').value = query;
   const searchInput = app.querySelector('#search');
   searchInput.name = 'rigging-buddy-character-search';
@@ -747,7 +747,7 @@ function renderLevels() {
       <div class="setup-character">${portrait(c,'narrow','(width < 1750px) 84px, 116px')}<strong>${c.name}</strong></div>
       <div class="level-value setup-level-cell" data-setup-level="${id}" role="button" tabindex="0" aria-label="${c.name}当前等级，${state.initialLevels[id]||'暂无'}，点击编辑">${setupLevelText(id)}</div>
       <div class="setup-profession-cell">${setupProfessionButton(id)}${setupRideButton(id)}</div>${setupExpectationButton(id)}</div>`;}).join('')}
-    </section><div class="bottom-bar"><button data-action="select">返回选择</button><button class="primary" data-action="create">开始记录</button></div>`;
+    </section><div class="bottom-bar"><button data-action="select" data-nav="back">返回选择</button><button class="primary" data-action="create">开始记录</button></div>`;
   setupSummaryObserver?.disconnect();
   app.querySelectorAll('[data-setup-expectation]').forEach(button=>setupSummaryObserver?.observe(button));
   document.fonts?.ready.then(()=>{if(page==='levels')refreshSetupExpectationSummaries();});
@@ -905,13 +905,18 @@ function updateSortMarker(gesture) {
     target.classList.add(gesture.after ? 'drop-after' : 'drop-before');
   }
 }
+/* The 排序 list in the mobile shell scrolls inside the locked page; everywhere else the window scrolls. */
+function sortList() { return app.classList.contains('m-sort-mode') ? app.querySelector('.journals') : null; }
 function startSortScroll(gesture) {
   let last = 0;
   const frame = now => {
     if (touchSort !== gesture && mouseSort !== gesture) return;
     if (now - last > 16) {
-      const delta = gesture.y < 60 ? -8 : gesture.y > window.innerHeight - 60 ? 8 : 0;
-      if (delta && !gesture.scrollFinger) window.scrollBy(0, delta);
+      const list = sortList(), box = list?.getBoundingClientRect();
+      const nearEdge = (top, bottom) => gesture.y < top ? -8 : gesture.y > bottom ? 8 : 0;
+      const page = nearEdge(60, window.innerHeight - 60), inner = list ? nearEdge(box.top + 48, box.bottom - 48) : 0;
+      if (page && !gesture.scrollFinger) window.scrollBy(0, page);
+      if (inner && !gesture.scrollFinger) list.scrollTop += inner;
       updateSortMarker(gesture);
       last = now;
     }
@@ -957,7 +962,11 @@ app.addEventListener('touchmove', e => {
     touchSort.x = primary.clientX; touchSort.y = primary.clientY;
     const extra = [...e.touches].find(touch => touch.identifier !== touchSort.identifier);
     if (extra) {
-      if (touchSort.scrollFinger?.identifier === extra.identifier) window.scrollBy(0, touchSort.scrollFinger.y - extra.clientY);
+      if (touchSort.scrollFinger?.identifier === extra.identifier) {
+        const distance = touchSort.scrollFinger.y - extra.clientY, list = sortList();
+        window.scrollBy(0, distance);
+        if (list) list.scrollTop += distance;
+      }
       touchSort.scrollFinger = { identifier: extra.identifier, y: extra.clientY };
     } else touchSort.scrollFinger = null;
     updateSortMarker(touchSort);
