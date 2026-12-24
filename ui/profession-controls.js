@@ -1070,18 +1070,10 @@ function examMiniStats(entry) {
     return `<span class="mini-stat ${gain ? 'active more' : loss ? 'less' : ''}" style="--row:${i < 5 ? i + 1 : i - 3};--col:${i < 5 ? 1 : 2}"><span>${stat}</span><b>${text}</b></span>`;
   }).join('')}</span>`;
 }
-// Puts a list's cards in order. A long list moves only the ones out of place; a short one puts them all back, since Chrome
-// can lose the click area of cards left in place while others come and go.
+// Sets a list's cards. Any change puts them all back in: Chrome can lose the click area of cards left in place while
+// others come and go.
 function placeCards(box, cards) {
-  if (box.children.length === cards.length && cards.every((card, i) => card === box.children[i])) return;
-  if (cards.length <= 15) { box.replaceChildren(...cards); return; }
-  const stay = new Set(cards);
-  for (const card of [...box.children]) if (!stay.has(card)) card.remove();
-  let next = box.firstElementChild;
-  for (const card of cards) {
-    if (card === next) next = next.nextElementSibling;
-    else box.insertBefore(card, next);
-  }
+  if (box.children.length !== cards.length || cards.some((card, i) => card !== box.children[i])) box.replaceChildren(...cards);
 }
 function cardsFrom(markup) {
   const template = document.createElement('template');
@@ -1129,7 +1121,7 @@ function lateExamCards(dialog, write) {
    考试推荐 columns hidden beside its own); ghosts still go in the dialog. */
 function examAnimate(dialog, change, root = dialog) {
   const frame = dialog.getBoundingClientRect(), before = new Map();
-  const cards = () => [...root.querySelectorAll(root === dialog ? '.exam-col .exam-node' : '.exam-node')].filter(node => !node.hidden);
+  const cards = () => [...root.querySelectorAll(root === dialog ? '.exam-col .exam-node' : '.exam-node')].filter(node => !node.hidden && !node.classList.contains('exam-far'));
   for (const node of cards()) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
   change();
   if (reduceMotion()) return;
@@ -1374,12 +1366,19 @@ function examDialog(item, c, stats) {
       }
       return nodes;
     });
+    // Phones: the cards that stand lower than bottom, a distance from the list's start.
+    const farCards = bottom => {
+      if (!dialog.classList.contains('better-mobile')) return [];
+      const list = dialog.classList.contains('exam-locked-collapsed') ? '.exam-unlocked' : '.exam-col';
+      return [...dialog.querySelectorAll(`${list} .exam-node`)].filter(node => !node.hidden).slice(examCardsFor(bottom));
+    };
     // first: on phones only the cards that can be on screen; late brings the rest.
     const draw = (first = false) => {
+      // Read before the cards change: it would lay them all out after.
+      const height = innerHeight, bottom = map.scrollTop + height, rest = [];
       details.close();
       late.stop();
-      const rest = [];
-      let room = first && dialog.classList.contains('better-mobile') ? examCardsFor(innerHeight) : Infinity;
+      let room = first && dialog.classList.contains('better-mobile') ? examCardsFor(height) : Infinity;
       for (const unlocked of [false, true]) {
         const list = columnEntries(unlocked), end = list.findIndex(entry => entry.tier <= cap && --room < 0);
         fillColumn(unlocked, end < 0 ? list : list.slice(0, end));
@@ -1388,7 +1387,7 @@ function examDialog(item, c, stats) {
       // How many cards each tier stop keeps, in the levels now chosen.
       if (track) for (const stop of track.querySelectorAll('.tier-stop')) stop.querySelector('.tier-count').textContent = String(entries.filter(entry => entry.tier <= Number(stop.dataset.tier)).length);
       filter();
-      late.start(rest);
+      late.start(rest, first || !UI_MEDIA.coarseInput.matches ? [] : farCards(bottom));
     };
     const pickValue = name => dialog.querySelector(`[data-pick-value="${name}"]`);
     const setCap = (value, animate = true) => {
@@ -1675,10 +1674,7 @@ function examDialog(item, c, stats) {
             return box.height && box.bottom > view.top && box.top < view.bottom;
           });
         };
-        if (!on && dialog.classList.contains('better-mobile')) {
-          const list = dialog.classList.contains('exam-locked-collapsed') ? unlockedList : dialog;
-          late.start([], [...list.querySelectorAll('.exam-col .exam-node')].filter(node => !node.hidden).slice(examCardsFor(scrolls.exam + innerHeight)));
-        }
+        if (!on) late.start([], farCards(scrolls.exam + innerHeight));
         switchSheetView(dialog, () => {
           dialog.classList.toggle('growth-mode', on);
           dialog.querySelector('#exam-title').textContent = `${c.name} 的${on ? '成长对比' : '考试推荐'}`;
