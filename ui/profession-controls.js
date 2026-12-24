@@ -465,21 +465,22 @@ function selectSheetTab(dialog, id) {
   for (const tab of dialog.querySelectorAll('.sheet-tab')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
 }
 /* A tab's content change: the sheet eases to its new height like any sheet resize (EXAM_RESIZE) while the new view fades
-   in (motion-fade-in's timing). The desktop dialog keeps its size, so there the view only fades; Reduce Motion changes at
-   once. */
+   in (motion-fade-in's timing), from partly visible so the sheet never goes blank. shown() gives the parts that fade, read
+   after the change. The desktop dialog keeps its size, so there the view only fades; Reduce Motion changes at once. */
 function switchSheetView(dialog, change, shown) {
   if (!motionAllowed()) { change(); return; }
   if (!dialog.classList.contains('better-mobile')) {
     change();
-    for (const node of shown) node.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' });
+    playOncePainted(shown().map(node => node.animate({ opacity: [.3, 1] }, { duration: MOTION.medium, easing: 'ease-out' })));
     return;
   }
   const from = dialog.getBoundingClientRect().height;
   dialog.getAnimations().forEach(animation => { if (animation.id === 'sheet-view') animation.cancel(); });
   change();
   const to = dialog.getBoundingClientRect().height;
-  if (Math.abs(to - from) > 1) dialog.animate([{ height: `${from}px` }, { height: `${to}px` }], { ...EXAM_RESIZE, id: 'sheet-view' });
-  for (const node of shown) node.animate([{ opacity: 0 }, {}], { duration: MOTION.base, easing: 'ease-out' });
+  const animations = shown().map(node => node.animate([{ opacity: .3 }, {}], { duration: MOTION.base, easing: 'ease-out' }));
+  if (Math.abs(to - from) > 1) animations.push(dialog.animate([{ height: `${from}px` }, { height: `${to}px` }], { ...EXAM_RESIZE, id: 'sheet-view' }));
+  playOncePainted(animations);
 }
 /* change (phones): the 更改兵种 tab, { full: its title, table: the class grid's markup, start: stack => the card's class
    flow (cardClassFlow) }. The grid is written on the first visit only, so opening costs nothing more. */
@@ -557,7 +558,7 @@ function betterDialog(title, current, groups, change = null) {
         map.hidden = id !== 'others';
         changePanel.hidden = id !== 'change';
         selectSheetTab(dialog, id);
-      }, [id === 'change' ? changePanel : map]);
+      }, () => [id === 'change' ? changePanel : map]);
     };
     let chosen;
     // Pointing at a class lights its line, its rides and the card around them.
@@ -1018,6 +1019,11 @@ async function openBetterChoices(anchor) {
    the user marked as passed sit in their own column. The calculation can take a moment on a slow phone, so a
    bubble over the portrait shows its progress; the dialog opens when it is done. */
 const examPending = new Set();
+// The press already starts the counting (it is kept, core/seed.js), so the sheet is ready sooner after the tap.
+document.addEventListener('pointerdown', e => {
+  const id = e.target.closest?.('[data-exam]')?.dataset.exam, item = id && state.roster.find(i => i.id === id);
+  if (item && window.RiggingSeed.ready()) window.RiggingSeed.examStats(state, item, char(id)).catch(() => {});
+}, { capture: true, passive: true });
 async function openExamRecommend(id) {
   const item = state.roster.find(i => i.id === id), c = char(id);
   if (!item || examPending.has(id)) return;
@@ -1065,6 +1071,15 @@ function examMiniStats(entry) {
     return `<span class="mini-stat ${gain ? 'active more' : loss ? 'less' : ''}" style="--row:${i < 5 ? i + 1 : i - 3};--col:${i < 5 ? 1 : 2}"><span>${stat}</span><b>${text}</b></span>`;
   }).join('')}</span>`;
 }
+/* Phones: a long 考试推荐 list is laid out in two steps, the cards that can be on screen now and the rest once the motion
+   that shows them is over (or at the next touch), so the sheet answers the tap sooner and moves undisturbed. */
+function deferFarCards(dialog) {
+  if (!dialog.classList.contains('better-mobile')) return;
+  dialog.classList.add('exam-far-cards');
+  const show = () => { clearTimeout(timer); dialog.removeEventListener('pointerdown', show, true); dialog.classList.remove('exam-far-cards'); };
+  const timer = setTimeout(show, EXAM_RESIZE.duration + 60);
+  dialog.addEventListener('pointerdown', show, true);
+}
 /* Filtering and level changes animate like 其他选择 (about 0.2s, nothing under Reduce Motion): cards that stay
    slide to their new place, cards that go fade out where they stood, new ones fade in. Cards are matched by
    class and rides, since a level change draws them afresh. root narrows the cards to one view (成长对比 keeps the
@@ -1074,6 +1089,7 @@ function examAnimate(dialog, change, root = dialog) {
   for (const node of root.querySelectorAll('.exam-node')) if (!node.hidden) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
   change();
   if (reduceMotion()) return;
+  const animations = [];
   const shown = new Map([...root.querySelectorAll('.exam-node')].filter(node => !node.hidden).map(node => [node.dataset.key, node]));
   for (const [key, { node, box }] of before) {
     if (shown.has(key)) continue;
@@ -1082,13 +1098,16 @@ function examAnimate(dialog, change, root = dialog) {
     ghost.classList.add('better-ghost');
     Object.assign(ghost.style, { left: `${box.left - frame.left}px`, top: `${box.top - frame.top}px`, width: `${box.width}px`, height: `${box.height}px` });
     dialog.append(ghost);
-    ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], { ...BETTER_MOTION, duration: MOTION.base, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+    const leaving = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], { ...BETTER_MOTION, duration: MOTION.base, fill: 'forwards' });
+    leaving.finished.then(() => ghost.remove(), () => ghost.remove());
+    animations.push(leaving);
   }
   for (const [key, node] of shown) {
     const old = before.get(key)?.box, now = node.getBoundingClientRect();
-    if (!old) node.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], BETTER_MOTION);
-    else if (Math.abs(old.left - now.left) > .5 || Math.abs(old.top - now.top) > .5) node.animate([{ transform: `translate(${old.left - now.left}px, ${old.top - now.top}px)` }, { transform: 'none' }], BETTER_MOTION);
+    if (!old) animations.push(node.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], BETTER_MOTION));
+    else if (Math.abs(old.left - now.left) > .5 || Math.abs(old.top - now.top) > .5) animations.push(node.animate([{ transform: `translate(${old.left - now.left}px, ${old.top - now.top}px)` }, { transform: 'none' }], BETTER_MOTION));
   }
+  playOncePainted(animations);
 }
 /* Desktop level range (macOS slider): a compact vertical track below the tier slider, the end level on
    top as there, each end's level written above and below in the level-up face. Dragging moves a thumb and its
@@ -1547,6 +1566,15 @@ function examDialog(item, c, stats) {
           basis = first ? { profession: first.profession, ride: first.ride } : null;
           picks = (item.unlockedClasses || []).filter(name => name !== basis?.profession && actions.classAllowed(state, item.id, name, part3)).map(name => ({ profession: name, ride: rideOf(name) }));
         }
+        // The lists run many screens long: only what is in view fades, so nothing of that size becomes a layer.
+        const viewParts = () => {
+          const view = map.getBoundingClientRect();
+          return [...map.querySelectorAll('.exam-node, .exam-col > .better-caption, .growth-head, .better-none')].filter(node => {
+            const box = node.getBoundingClientRect();
+            return box.height && box.bottom > view.top && box.top < view.bottom;
+          });
+        };
+        if (!on && scrolls.exam < map.clientHeight) deferFarCards(dialog);
         switchSheetView(dialog, () => {
           dialog.classList.toggle('growth-mode', on);
           dialog.querySelector('#exam-title').textContent = `${c.name} 的${on ? '成长对比' : '考试推荐'}`;
@@ -1557,7 +1585,7 @@ function examDialog(item, c, stats) {
           else { col.innerHTML = ''; dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = true; }); }
           map.scrollTop = scrolls[mode];
           syncCaptionTop();
-        }, on ? [col] : [...dialog.querySelectorAll('.exam-col')]);
+        }, viewParts);
       };
       dialog.addEventListener('change', e => {
         const segment = e.target.closest('[data-switch]'), name = segment?.dataset.switch, value = e.target.dataset.value;
@@ -1569,7 +1597,7 @@ function examDialog(item, c, stats) {
           draw();
           slideSegment(col.querySelector('[data-switch="show"]'), second);
           // Only the compared cards' figures change.
-          if (motionAllowed()) col.querySelectorAll('.growth-node:not(.growth-base) b').forEach(b => b.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' }));
+          if (motionAllowed()) playOncePainted([...col.querySelectorAll('.growth-node:not(.growth-base) b')].map(b => b.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' })));
           col.querySelector(`[data-switch="show"] [data-value="${show}"]`).focus({ preventScroll: true });
         }
       });
@@ -1648,12 +1676,13 @@ function examDialog(item, c, stats) {
     });
     const mobile = () => { stopCollapseAnimation(); dialog.classList.toggle('better-mobile', !UI_MEDIA.wideRecordRow.matches); };
     const lockedCaption = dialog.querySelector('.exam-collapse-caption');
+    // Both offsets are set where they are used: on the map they would restyle every card, on each frame of a scroll.
     let captionFrame = 0, captionPush = null;
     const pushCaption = () => {
       captionFrame = 0;
       // 成长对比 hides both lists, so nothing pushes the header's last row.
       if (!dialog.classList.contains('better-mobile') || growth.active()) {
-        map.style.removeProperty('--exam-caption-shift');
+        lockedCaption.style.removeProperty('--exam-caption-shift');
         captionPush = null;
         return;
       }
@@ -1662,14 +1691,14 @@ function examDialog(item, c, stats) {
       const push = Math.min(lockedCaption.offsetHeight, Math.max(0, (header.bottom - unlockedList.getBoundingClientRect().top) / scale));
       if (push !== captionPush) {
         captionPush = push;
-        map.style.setProperty('--exam-caption-shift', `${-push}px`);
+        lockedCaption.style.setProperty('--exam-caption-shift', `${-push}px`);
       }
     };
     const queueCaption = () => { if (!captionFrame) captionFrame = requestAnimationFrame(pushCaption); };
     const syncCaptionTop = () => {
       if (dialog.classList.contains('better-mobile')) {
-        map.style.setProperty('--exam-caption-top', `${side.offsetHeight + parseFloat(getComputedStyle(side).top) - lockedCaption.offsetHeight}px`);
-      } else map.style.removeProperty('--exam-caption-top');
+        unlockedList.style.setProperty('--exam-caption-top', `${side.offsetHeight + parseFloat(getComputedStyle(side).top) - lockedCaption.offsetHeight}px`);
+      } else unlockedList.style.removeProperty('--exam-caption-top');
       queueCaption();
     };
     const headerObserver = new ResizeObserver(syncCaptionTop);
@@ -1684,6 +1713,7 @@ function examDialog(item, c, stats) {
     setCap(cap, false);
     showRange(range);
     document.body.append(dialog);
+    deferFarCards(dialog);
     dialog.showModal();
     syncCaptionTop();
     if (UI_MEDIA.coarseInput.matches) { dialog.tabIndex = -1; dialog.style.outline = 'none'; dialog.focus({ preventScroll: true }); }
