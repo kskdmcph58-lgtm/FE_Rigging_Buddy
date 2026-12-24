@@ -307,6 +307,7 @@ function chipsIn(rail, region) {
 let cardQueue = [];
 function scanCards() {
   cardQueue = [];
+  if (typeof page === 'undefined') return; // A resize before app.js has run.
   const host = app.querySelector(':scope>.journals');
   if (page !== 'summary' || !host) return;
   if (!cardWindowOn()) { if (host.querySelector('.card-pending')) renderSummary(); return; }
