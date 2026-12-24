@@ -1399,7 +1399,9 @@ function examDialog(item, c, stats) {
         for (const stop of track.querySelectorAll('.tier-stop')) stop.classList.toggle('in', Number(stop.dataset.tier) <= cap);
       }
       if (pickValue('tier')) pickValue('tier').innerHTML = tierPickValue(cap);
-      if (animate) examAnimate(dialog, filter); else filter();
+      // The cards go back in whole, as placeCards does: Chromium can miss taps on those left in place.
+      if (animate) examAnimate(dialog, () => { filter(); for (const box of dialog.querySelectorAll('.exam-col .exam-nodes')) box.replaceChildren(...box.children); });
+      else filter();
     };
     // Shows a range on the slider without counting it yet (while a thumb is dragged).
     const levels = dialog.querySelector('.exam-levels');
