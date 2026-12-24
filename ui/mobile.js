@@ -846,7 +846,7 @@
     const now = performance.now(), from = now < wheelUntil && wheelTarget !== null ? wheelTarget : host.scrollLeft;
     wheelTarget = Math.max(0, Math.min(end, (Math.round(from / step) + Math.sign(event.deltaY)) * step));
     wheelUntil = now + 400;
-    host.scrollTo({ left: wheelTarget, behavior: 'smooth' });
+    host.scrollTo({ left: wheelTarget, behavior: motionAllowed() ? 'smooth' : 'auto' });
   }, { passive: false });
   window.addEventListener('scroll', () => { if (nav) updateCollapse(); }, { passive: true });
   window.addEventListener('resize', schedule);

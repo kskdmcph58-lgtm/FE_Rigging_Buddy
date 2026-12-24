@@ -266,6 +266,9 @@
     pointer-events: none;
   }
 }
+@media (width < 1750px) and (prefers-reduced-motion:reduce) {
+  body>header.m-header, .m-nav-title { transition: none; }
+}
 @media (width < 1750px) and (prefers-reduced-motion:no-preference) {
   @keyframes m-sheet-in { from { transform: translateY(calc(100% + 8px + env(safe-area-inset-bottom, 0px))); } }
   /* A sheet whose tabs stand above it (dialogs.css sheet-tabbed) starts that much lower. */

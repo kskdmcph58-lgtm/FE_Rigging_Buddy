@@ -176,6 +176,30 @@ function animateListChange(change) {
   change();
   if (renderedPage === from) playListChange(before);
 }
+/* A dialog's list of rows (期望模板, 存档) is rebuilt on every change. Called before the rebuild; the returned call, after
+   it, plays what changed: kept rows glide from where they were, new ones fade in, and the list's own height follows.
+   A second rebuild in mid-motion (saving a slot redraws twice) goes on from what is on screen. */
+function captureRows(list) {
+  const read = () => {
+    const box = list.querySelector('ul'), frame = box?.getBoundingClientRect();
+    return { box, height: frame?.height, rows: new Map([...list.querySelectorAll('[data-template-row]')].map(node =>
+      [node.dataset.templateRow, { node, top: node.getBoundingClientRect().top - frame.top, opacity: Number(getComputedStyle(node).opacity) }])) };
+  };
+  if (!motionAllowed() || !list.childElementCount) return () => {};
+  const before = read();
+  return () => {
+    const after = read(), options = { duration: MOTION.base, easing: MOTION.ease };
+    // To or from 暂无模板 there is nothing to follow.
+    if (!before.box || !after.box) { list.firstElementChild?.animate({ opacity: [0, 1] }, options); return; }
+    // A list longer than its dialog keeps its height, so the scroll position holds.
+    const scroll = list.closest('.expectation-body'), fits = scroll.scrollHeight <= scroll.clientHeight + 1;
+    after.rows.forEach((row, id) => {
+      const old = before.rows.get(id), y = old ? old.top - row.top : 0, opacity = old ? old.opacity : 0;
+      if (Math.abs(y) > 1 || opacity < 1) row.node.animate({ transform: [`translateY(${y}px)`, 'none'], opacity: [opacity, 1] }, options);
+    });
+    if (fits && Math.abs(before.height - after.height) > 1) after.box.animate({ height: [`${before.height}px`, `${after.height}px`] }, options);
+  };
+}
 const rowSelection = new Set();
 let selectionPage = '', selectionAnchor = null, multiSelectMode = false;
 const compactSelectionToolbar = UI_MEDIA.compactSelection;
@@ -1012,9 +1036,11 @@ function openExpectationTemplates(parent, sources, apply) {
     revealDelete(null);
     const mobile = UI_MEDIA.mobileShell.matches;
     const templates = state.expectationTemplates || [];
+    const playRows = captureRows(list);
     list.replaceChildren();
     if (!templates.length) {
       list.innerHTML = '<p class="muted">暂无模板</p>';
+      playRows();
       return;
     }
     const entries = document.createElement('ul');
@@ -1065,6 +1091,7 @@ function openExpectationTemplates(parent, sources, apply) {
       entries.append(entry);
     });
     list.append(entries);
+    playRows();
   }
   function editTemplate(rule, template) {
     hidePreview();

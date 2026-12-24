@@ -11,6 +11,11 @@ These WOFF2 files trace the antialiased half-intensity glyph contours,
 preserving the original character mapping, advance widths and baseline.
 System CN covers GB2312, Latin text and characters used in the application;
 unsupported custom characters fall back to system fonts in styles.css.
+The page does not load wlqs-system-cn.woff2 itself: it is the source for
+wlqs-system-cn-core.woff2 (every character in the site's own files; preloaded)
+and wlqs-system-cn-01.woff2 onwards (all other characters; a file loads
+only when a character outside core shows). Same glyphs, widths and family name.
+Split again after adding wording: python scripts/split_wlqs_font.py
 Number is used for stat increments and normal numeric displays.
 Level Up is reserved for the upgrade title and large upgraded level display.
 The title string must be "Level Up", matching MID_Sys_LevelUp in System.msbt.

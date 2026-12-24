@@ -87,15 +87,15 @@ button:active:not(:disabled) {
   .app-dialog[open],.app-dialog[open]::backdrop,.action-menu[open]>.menu-panel,.select-options,.search-history:not([hidden]),#notice:not(:empty) {
     animation: none;
   }
-  .app-dialog,.app-dialog::backdrop,.menu-chevron,#notice.is-leaving,.action-menu::details-content,.action-menu>.menu-panel,.search-history,.select-options {
+  .app-dialog,.app-dialog::backdrop,.menu-chevron,#notice.is-leaving,.action-menu::details-content,.action-menu:not([open])>.menu-panel,.search-history,.select-options {
     transition: none;
   }
 }
 
-/* Step 3 counters (ui/summary.js setMetric): while a number changes, its <b> holds one column per digit, each exactly
+/* Step 3 counters and the upgrade page's level (ui/summary.js setMetric, ui/record.js setLevelText): while a number changes, its <b> holds one column per digit, each exactly
    one line tall, so the box keeps the static layout; the real number stays as visually hidden text and the moving
    digits are aria-hidden. At rest the <b> is plain text again. Reduced motion never gets here: JS swaps the text. */
-.metrics b .roll-real {
+:is(.metrics b,.level-roll) .roll-real {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -103,16 +103,20 @@ button:active:not(:disabled) {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.metrics b .roll-col {
+:is(.metrics b,.level-roll) .roll-col {
   display: inline-block;
   position: relative;
   clip-path: inset(0 -1em);
 }
-.metrics b .roll-digit {
+:is(.metrics b,.level-roll) .roll-digit {
   display: inline-block;
 }
-.metrics b .roll-leaving {
+:is(.metrics b,.level-roll) .roll-leaving {
   position: absolute;
   left: 0;
   top: 0;
+}
+/* The level face's old-style digits hang below their line: leave them room, or they are cut until the roll ends. */
+.level-roll .roll-col {
+  clip-path: inset(-.25em -1em);
 }

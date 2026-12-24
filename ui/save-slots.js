@@ -64,12 +64,14 @@ function openSlotManager(trigger) {
       }
       entries.append(entry);
     });
+    const playRows = captureRows(list);
     list.replaceChildren(entries);
     if (focusId) {
       const row = [...list.querySelectorAll('[data-template-row]')].find(item => item.dataset.templateRow === focusId);
       row?.scrollIntoView({ block: 'nearest' });
       row?.querySelector('[data-switch-slot]').focus({ preventScroll: true });
     }
+    playRows();
   }
   function editSlot(slot) {
     revealDelete(null);

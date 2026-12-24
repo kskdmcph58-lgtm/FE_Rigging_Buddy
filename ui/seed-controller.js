@@ -29,7 +29,25 @@ function showSeedMessage(id, text = '') {
   if (text) seedMessages.set(id, text); else seedMessages.delete(id);
   const item = state.roster.find(r => r.id === id);
   const shown = item ? seedMessage(item, char(id)) : '';
-  app.querySelectorAll(`[data-seed-status="${id}"]`).forEach(node => { node.textContent = shown; node.hidden = !shown; });
+  app.querySelectorAll(`[data-seed-status="${id}"]`).forEach(node => {
+    const visible = node.getClientRects().length > 0;
+    if (!shown && visible) fadeOutBubble(node);
+    node.textContent = shown; node.hidden = !shown;
+    // Appearing and going fade; new text in an open bubble (the search's progress) swaps at once.
+    if (shown && !visible && motionAllowed()) node.animate({ opacity: [0, 1] }, { duration: MOTION.medium, easing: 'ease-out' });
+  });
+}
+// The hint is gone at once for the page and for screen readers; a copy over the portrait fades. The copy is no change
+// to the column (ui/summary.js quietly), so it costs no redraw. In the upgrade page the hint takes room, so it just goes.
+function fadeOutBubble(node) {
+  const portrait = node.closest('.journal-portrait');
+  if (!portrait || !motionAllowed()) return;
+  const ghost = node.cloneNode(true);
+  ['data-seed-status', 'aria-live'].forEach(name => ghost.removeAttribute(name));
+  ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+  quietly(() => portrait.append(ghost));
+  const remove = () => quietly(() => ghost.remove());
+  ghost.animate({ opacity: [1, 0] }, { duration: MOTION.fast, easing: 'ease-out', fill: 'forwards' }).finished.then(remove, remove);
 }
 // The engine waits until someone can use it, and the page redraws once rows can be calculated.
 function loadSeedEngine() {

@@ -3533,7 +3533,7 @@ body.marquee-selecting,body.marquee-selecting * {
 }
 [data-swipe-open] .template-row-main { transform: translateX(calc(-1 * var(--template-delete-width))); }
 @media (prefers-reduced-motion: reduce) {
-  .template-row-main,.template-row-main > .expectation-template-name::before { transition: none; }
+  .template-row-main,.template-row-main > .expectation-template-name[aria-expanded]::before { transition: none; }
 }
 .expectation-templates [data-template-list]:has(> .muted) {
   display: grid;

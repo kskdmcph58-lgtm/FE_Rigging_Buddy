@@ -21,6 +21,83 @@
       "source_sha256": "46471265ed702701c13acd377d590d8c22e7f16ccc37188aa682c78be97158a2",
       "characters": 66,
       "bytes": 15744
+    },
+    {
+      "file": "wlqs-system-cn-01.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 163408
+    },
+    {
+      "file": "wlqs-system-cn-02.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 314492
+    },
+    {
+      "file": "wlqs-system-cn-03.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 336140
+    },
+    {
+      "file": "wlqs-system-cn-04.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 357820
+    },
+    {
+      "file": "wlqs-system-cn-05.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 344744
+    },
+    {
+      "file": "wlqs-system-cn-06.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 365136
+    },
+    {
+      "file": "wlqs-system-cn-07.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 361976
+    },
+    {
+      "file": "wlqs-system-cn-08.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 363628
+    },
+    {
+      "file": "wlqs-system-cn-09.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 700,
+      "bytes": 368780
+    },
+    {
+      "file": "wlqs-system-cn-10.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 292,
+      "bytes": 141656
+    },
+    {
+      "file": "wlqs-system-cn-core.woff2",
+      "source": "wlqs-system-cn.woff2",
+      "source_sha256": "be81906672f91f9abca54ff0791a64eaac3bfd9480fa5b7a4cfcfca768a69ed6",
+      "characters": 954,
+      "bytes": 358416
     }
   ],
   "upgrade_title": "MID_Sys_LevelUp = Level Up; lowercase p has the flat-foot uppercase-looking P glyph."

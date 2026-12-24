@@ -94,11 +94,29 @@ function recordPageLevel(item, d) {
 function levelTransition(item, level, d) {
   return `${levelLabel(item, level - 1)} → ${levelLabel(item, level)}${d.insertBefore !== undefined ? '（补录）' : ''}`;
 }
+/* 下一级 stays on the page, so the level's changed digits roll like the step 3 counters (ui/summary.js setMetric): the
+   sign that the last record was saved. The text is final at once and nothing waits for the roll. */
+const levelRolls = new WeakMap();
+function setLevelText(el, text) {
+  const [, prefix, digits] = text.match(/^(.*?)(\d+)$/) || [];
+  const old = levelRolls.get(el);
+  const previous = old?.host.parentNode === el ? old : { prefix: el.textContent.replace(/\d+$/, ''), digits: el.textContent.match(/\d+$/)?.[0] };
+  if (!digits || !previous.digits || previous.prefix !== prefix || !motionAllowed() || !el.getClientRects().length) { el.textContent = text; return; }
+  let host = previous.host;
+  if (!host) {
+    host = document.createElement('span');
+    host.className = 'level-roll';
+    el.replaceChildren(prefix, host);
+    setMetric(host, previous.digits, true);
+  }
+  levelRolls.set(el, { host, prefix, digits });
+  setMetric(host, digits);
+}
 function updateRecordLevel(item) {
   const level = recordPageLevel(item, activeRecord), transition = levelTransition(item, level, activeRecord);
-  app.querySelector('.big-level').textContent = upgradeLevelLabel(item, level);
+  setLevelText(app.querySelector('.big-level'), upgradeLevelLabel(item, level));
   app.querySelector('.hero p').textContent = transition;
   app.querySelector('.record-level-current').textContent = levelLabel(item, level);
   app.querySelector('.record-level-transition').textContent = transition;
-  app.querySelector('.record-target-level').textContent = levelLabel(item, level);
+  setLevelText(app.querySelector('.record-target-level'), levelLabel(item, level));
 }
