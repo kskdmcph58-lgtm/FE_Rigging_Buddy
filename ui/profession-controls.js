@@ -1546,12 +1546,13 @@ function examDialog(item, c, stats) {
         return list;
       };
       const showBasis = on => dialog.querySelectorAll('.growth-basis, .growth-basis-pick').forEach(box => { box.hidden = !on; });
-      // A card that stays only takes its new figures.
+      // While the same cards stay in the same order they only take their new figures; any other change writes the list anew
+      // (Chrome can lose the click area of a card kept while its neighbours come and go).
       const written = new WeakMap();
       const fill = (box, list) => {
-        const old = new Map([...box.children].map(card => [card.dataset.key, card]));
-        placeCards(box, list.map(next => {
-          let card = old.get(next.key);
+        const old = [...box.children], same = old.length === list.length && old.every((card, i) => card.dataset.key === list[i].key);
+        const cards = list.map((next, i) => {
+          let card = same ? old[i] : null;
           const was = card && written.get(card);
           if (was?.box !== next.box) {
             [card] = cardsFrom(`<div class="better-node exam-node growth-node${next.extra || ''}" data-key="${next.key}" role="group">${next.card}<span class="better-ridebox"><span class="better-entry">${next.box}</span></span></div>`);
@@ -1559,7 +1560,8 @@ function examDialog(item, c, stats) {
           card.setAttribute('aria-label', next.label);
           written.set(card, next);
           return card;
-        }));
+        });
+        if (!same || cards.some((card, i) => card !== old[i])) box.replaceChildren(...cards);
       };
       const draw = () => {
         drawn = true;
