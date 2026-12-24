@@ -935,6 +935,12 @@ footer {
   z-index: 10;
   max-width: 95vw;
 }
+#notice[popover] {
+  inset: auto auto 16px 50vw;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+}
 #notice:empty {
   display: none;
 }
@@ -1550,6 +1556,10 @@ main.has-bottom-bar {
 @media(width <= 600px) {
   .search-box {
     width: 100%;
+  }
+  /* Clear of a sheet's buttons. */
+  #notice[popover] {
+    bottom: calc(88px + env(safe-area-inset-bottom,0px));
   }
 }
 

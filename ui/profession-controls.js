@@ -825,21 +825,32 @@ function betterSnapshot(dialog) {
   for (const node of dialog.betterNodes || []) if (node.isConnected && !node.hidden) shown.set(node, node.getBoundingClientRect());
   return shown;
 }
+// What a ghost is placed against: the dialog inside its border.
+function ghostFrame(dialog) {
+  const box = dialog.getBoundingClientRect();
+  return { left: box.left + dialog.clientLeft, top: box.top + dialog.clientTop, bottom: box.bottom };
+}
+// A copy of a card that goes, left where it was. Only what showed of it is drawn: view is the scroll area, less any header over it.
+function betterGhost(node, box, view, frame) {
+  const ghost = node.cloneNode(true);
+  const over = Math.max(0, view.top - box.top), under = Math.max(0, box.bottom - view.bottom);
+  ghost.removeAttribute('hidden');
+  ghost.classList.add('better-ghost');
+  Object.assign(ghost.style, { left: `${box.left - frame.left}px`, top: `${box.top - frame.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  if (over || under) ghost.style.clipPath = `inset(${over}px 0 ${under}px)`;
+  return ghost;
+}
 function animateBetter(dialog, before) {
-  const frame = dialog.getBoundingClientRect();
+  const view = dialog.querySelector('.better-map').getBoundingClientRect(), frame = ghostFrame(dialog);
   // Ghosts of the cards that go: copies left where they were, fading out above the new layout.
   const ghosts = [];
-  if (!reduceMotion()) for (const [node, box] of before) if (node.hidden) {
-    const ghost = node.cloneNode(true);
-    ghost.removeAttribute('hidden');
-    ghost.classList.add('better-ghost');
-    Object.assign(ghost.style, { left: `${box.left - frame.left}px`, top: `${box.top - frame.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-    ghosts.push(ghost);
-  }
+  if (!reduceMotion()) for (const [node, box] of before) if (node.hidden && box.bottom > view.top && box.top < view.bottom) ghosts.push(betterGhost(node, box, view, frame));
   layoutBetter(dialog);
   if (reduceMotion()) return;
   dialog.append(...ghosts);
   for (const ghost of ghosts) ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], { ...BETTER_MOTION, duration: MOTION.base, fill: 'forwards' }).finished.then(() => ghost.remove(), () => ghost.remove());
+  // A card kept from before may still be in motion: its new place is read without that.
+  for (const node of dialog.betterNodes) node.getAnimations().forEach(animation => animation.cancel());
   for (const node of dialog.betterNodes) {
     if (node.hidden || !node.isConnected) continue;
     const old = before.get(node), now = node.getBoundingClientRect();
@@ -1120,21 +1131,24 @@ function lateExamCards(dialog, write) {
    class and rides, since a level change draws them afresh. root narrows the cards to one view (成长对比 keeps the
    考试推荐 columns hidden beside its own); ghosts still go in the dialog. */
 function examAnimate(dialog, change, root = dialog) {
-  const frame = dialog.getBoundingClientRect(), before = new Map();
+  const frame = ghostFrame(dialog), before = new Map();
   const cards = () => [...root.querySelectorAll(root === dialog ? '.exam-col .exam-node' : '.exam-node')].filter(node => !node.hidden && !node.classList.contains('exam-far'));
-  for (const node of cards()) before.set(node.dataset.key, { node, box: node.getBoundingClientRect() });
+  // On phones the filters and the 已解锁 caption stay over the top of the list.
+  const map = dialog.querySelector('.exam-map').getBoundingClientRect(), covers = dialog.classList.contains('better-mobile') ? [dialog.querySelector('.exam-side'), dialog.querySelector('.exam-unlocked > .better-caption')] : [];
+  const bottoms = covers.map(cover => cover.getBoundingClientRect().bottom);
+  for (const node of cards()) {
+    const top = Math.max(map.top, ...bottoms.slice(0, node.closest('.exam-unlocked') ? 2 : 1));
+    before.set(node.dataset.key, { node, box: node.getBoundingClientRect(), view: { top, bottom: map.bottom } });
+  }
   change();
   if (reduceMotion()) return;
   // Cards out of view take their places at once.
   const near = box => box.bottom > frame.top && box.top < frame.bottom;
   const animations = [];
   const shown = new Map(cards().map(node => [node.dataset.key, node]));
-  for (const [key, { node, box }] of before) {
-    if (shown.has(key) || !near(box)) continue;
-    const ghost = node.cloneNode(true);
-    ghost.removeAttribute('hidden');
-    ghost.classList.add('better-ghost');
-    Object.assign(ghost.style, { left: `${box.left - frame.left}px`, top: `${box.top - frame.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+  for (const [key, { node, box, view }] of before) {
+    if (shown.has(key) || box.bottom <= view.top || box.top >= view.bottom) continue;
+    const ghost = betterGhost(node, box, view, frame);
     dialog.append(ghost);
     const leaving = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.96)' }], { ...BETTER_MOTION, duration: MOTION.base, fill: 'forwards' });
     leaving.finished.then(() => ghost.remove(), () => ghost.remove());
