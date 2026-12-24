@@ -95,8 +95,7 @@ function recordPageLevel(item, d) {
 function levelTransition(item, level, d) {
   return `${levelLabel(item, level - 1)} → ${levelLabel(item, level)}${d.insertBefore !== undefined ? '（补录）' : ''}`;
 }
-/* 下一级 stays on the page, so the level's changed digits roll like the step 3 counters (ui/summary.js setMetric): the
-   sign that the last record was saved. The text is final at once and nothing waits for the roll. */
+// After 下一级 the level's changed digits roll like the step 3 counters (ui/summary.js setMetric).
 const levelRolls = new WeakMap();
 function setLevelText(el, text) {
   const [, prefix, digits] = text.match(/^(.*?)(\d+)$/) || [];
