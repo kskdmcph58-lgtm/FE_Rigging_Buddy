@@ -132,10 +132,6 @@
   }
   dialog.app-dialog.better-mobile .sheet-tab::before { left: var(--tab-flare); right: 40%; border-radius: 9px 0 0 0; transform: skewX(-15deg); transform-origin: bottom left; }
   dialog.app-dialog.better-mobile .sheet-tab::after { left: 40%; right: var(--tab-flare); border-radius: 0 9px 0 0; transform: skewX(15deg); transform-origin: bottom right; }
-  /* The recessed fill reaches 1px over the body too: on a fractional sheet height Safari shows a line of the scrolling
-     cards there. */
-  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="false"]::before,
-  dialog.app-dialog.better-mobile .sheet-tab[aria-selected="false"]::after { bottom: -1px; }
   dialog.app-dialog.better-mobile .sheet-tab:is(:hover, :active, .touch-pressed) { background: transparent; color: var(--text); }
   dialog.app-dialog.better-mobile .sheet-tab:is(:active, .touch-pressed):not([aria-selected="true"]):is(*)::before,
   dialog.app-dialog.better-mobile .sheet-tab:is(:active, .touch-pressed):not([aria-selected="true"]):is(*)::after { background: #1f3536; transition-duration: 0s; }
@@ -164,6 +160,9 @@
   /* :not([hidden]): this outranks the hidden rule in styles.css, so a view the tabs left must not match it. */
   dialog.app-dialog.better-mobile .better-change:not([hidden]) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
   dialog.app-dialog.better-mobile .better-change > .profession-scroll { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+  /* When the sheet's height is not a whole number, Safari draws the scrolling content one device pixel above its box,
+     a line of text under the tabs. The scroll area cuts that row off itself. */
+  dialog.app-dialog.better-mobile.sheet-tabbed :is(.exam-map, .better-map, .better-change > .profession-scroll) { clip-path: inset(.5px 0 0); }
 }
 /* Phones: room for the tabs above the sheet's highest point. */
 @media (width <= 600px) {
