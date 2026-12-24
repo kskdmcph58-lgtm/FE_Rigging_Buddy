@@ -39,6 +39,11 @@ window.RiggingSlots = (() => {
     function list(index = readIndex()) {
       return index ? index.slots : [{ id: MAIN, name: '存档1', updatedAt: null, people: null }];
     }
+    // Deleted by another page: there is an index and it no longer names this slot.
+    function isGone(id) {
+      const index = readIndex();
+      return Boolean(index) && !index.slots.some(slot => slot.id === id);
+    }
     function freeName(slots, exceptId) {
       const names = new Set(slots.filter(slot => slot.id !== exceptId).map(slot => slot.name));
       let number = 1;
@@ -132,7 +137,7 @@ window.RiggingSlots = (() => {
       }
       return total;
     }
-    return { MAIN, NAME_LIMIT, BUDGET, indexKey, templatesKey, activeKey, keyOf, draftKeyOf, readIndex, parseIndex, list, freeName, cleanName, startId, remember, add, rename, remove, markUsed, touch, usage };
+    return { MAIN, NAME_LIMIT, BUDGET, indexKey, templatesKey, activeKey, keyOf, draftKeyOf, readIndex, parseIndex, list, isGone, freeName, cleanName, startId, remember, add, rename, remove, markUsed, touch, usage };
   }
   return { create };
 })();
