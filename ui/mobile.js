@@ -230,7 +230,7 @@
     if (on === sortWanted) return;
     sortWanted = on;
     rememberBoard();
-    morphJournals(() => swapSortMode(on), on && listMode());
+    morphJournals(() => swapSortMode(on), () => on, on && listMode());
   }
   function swapSortMode(on) {
     sortMode = on;
@@ -255,7 +255,7 @@
       sortMode = false;
       swap();
       if (sorting) { applyClasses(); refreshNav(); }
-    }, sortMode);
+    }, () => !multiSelectMode, sortMode);
   }
   /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
      once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
@@ -280,16 +280,58 @@
       });
     };
   }
+  /* A swap lays out only the people near the screen. The rest are empty boxes for its length (a column's width and a row's
+     height are fixed, so nothing moves), and come back nearest first, a few a frame, or all at once when the board or
+     the list is touched. */
+  const FAR_BATCH = 4;
+  const farJournals = () => [...app.querySelectorAll(':scope>.journals>.journal.m-far')];
+  let farFrame = 0;
+  function hideFar(toList, listTop) {
+    cancelAnimationFrame(farFrame); farFrame = 0;
+    const journals = [...app.querySelectorAll(':scope>.journals>.journal')];
+    // A row is 62px and a column 272px, each 8px from the next.
+    const [start, size, pitch] = toList ? [listTop, innerHeight + BOARD_BLEED, 70] : [boardScroll, innerWidth, 280];
+    const first = Math.floor(start / pitch) - 1, last = Math.ceil((start + size) / pitch) + 1;
+    const near = new Set(journals.slice(Math.max(0, first), last + 1));
+    // The list's level column and its one or two lines follow the widest texts of all: those are laid out in any case.
+    if (toList) {
+      const texts = journals.map(journal => [journal, ...['h2', '.initial-level'].map(selector => journal.querySelector(`.journal-head ${selector}`)?.textContent || '')]);
+      const longest = Math.max(...texts.map(([, name]) => name.length)), levels = new Set();
+      for (const [journal, name, level] of texts) {
+        if (name.length === longest || !listWidths.has(level) && !levels.has(level)) near.add(journal);
+        levels.add(level);
+      }
+    }
+    quietly(() => journals.forEach(journal => journal.classList.toggle('m-far', !near.has(journal))));
+  }
+  function showFar(all = false) {
+    cancelAnimationFrame(farFrame); farFrame = 0;
+    const far = farJournals();
+    if (!far.length) return;
+    const middle = listMode() ? innerHeight / 2 : innerWidth / 2;
+    const away = new Map(far.map(journal => { const box = journal.getBoundingClientRect(); return [journal, Math.abs((listMode() ? box.top : box.left) - middle)]; }));
+    const next = all === true ? far : far.sort((a, b) => away.get(a) - away.get(b)).slice(0, FAR_BATCH);
+    quietly(() => next.forEach(journal => journal.classList.remove('m-far')));
+    settleBoard(next);
+    if (next.length < far.length) farFrame = requestAnimationFrame(() => showFar()); else schedule();
+  }
+  ['touchstart', 'pointerdown', 'wheel', 'keydown', 'focusin'].forEach(name => app.addEventListener(name, event => {
+    if (event.target.closest?.('.journals')) showFar(true);
+  }, { capture: true, passive: true }));
   const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
   let morph = null;
-  function morphJournals(change, relist = false) {
+  function morphJournals(change, toList, relist = false) {
     const list = app.querySelector('.journals'), at = list?.scrollTop;
     // The list stays where it was scrolled: the browser would shift it while the rows above change.
-    const swap = () => { change(); if (relist && list.isConnected) list.scrollTop = at; };
+    const swap = () => {
+      hideFar(toList(), relist ? at : 0);
+      change();
+      if (relist && list.isConnected) list.scrollTop = at;
+    };
     morph?.skipTransition();
-    if (!motionAllowed()) { swap(); return; }
+    if (!motionAllowed()) { swap(); setTimeout(showFar, MOTION.base); return; }
     const reveal = revealTop();
-    if (!document.startViewTransition) { swap(); playOncePainted(reveal()); return; }
+    if (!document.startViewTransition) { swap(); playOncePainted(reveal()); setTimeout(showFar, MOTION.large * 2); return; }
     const lift = CSS.supports('view-transition-class', 'journal-part');
     const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select',
       // From one list to the other the level moves over for the grip; from the board it comes with the row.
@@ -349,29 +391,30 @@
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
       const [first] = relist ? [] : [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
       const quick = { duration: 100 };
-      document.getAnimations().forEach(({ effect }) => {
+      const pictures = document.getAnimations().filter(({ effect }) => effect.pseudoElement?.startsWith('::view-transition'));
+      pictures.forEach(({ effect }) => {
         // The checks come once the rows are nearly in place, and go first.
         if (effect.pseudoElement?.startsWith('::view-transition-new(check-')) effect.updateTiming(CHECK_IN);
         else if (['journal', ...Object.keys(PARTS)].some(group => effect.pseudoElement?.endsWith(`(${group}-${first})`))) effect.updateTiming(quick);
       });
+      const play = (frames, options) => pictures.push(root.animate(frames, options));
       moving.forEach(id => {
         if (!before.has(id) || !after.has(id)) return;
         const was = before.get(id), is = after.get(id), from = near(was, is), to = near(is, was);
-        const move = (group, start, end) => root.animate([{ ...state(start), opacity: was.above ? 0 : 1 }, { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? quick : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
+        const move = (group, start, end) => play([{ ...state(start), opacity: was.above ? 0 : 1 }, { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? quick : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
         const on = (box, item) => ({ ...item, left: box.left + item.left, top: box.top + item.top });
         move('journal', from, to);
         Object.keys(PARTS).forEach(part => {
           const start = was.parts[part] || is.parts[part], end = is.parts[part] || was.parts[part];
           if (start) move(part, on(from, start), on(to, end));
         });
-        if (is.parts.check) root.animate({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
-        else if (was.parts.check) root.animate({ transform: [...CHECK_SCALE].reverse() }, { duration: id === first ? quick.duration : MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
+        if (is.parts.check) play({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
+        else if (was.parts.check) play({ transform: [...CHECK_SCALE].reverse() }, { duration: id === first ? quick.duration : MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
       });
       // Past a long first paint the clock would already be well along: the first frame is held until it shows.
       if (relist) return;
-      const all = document.getAnimations().filter(({ effect }) => effect.pseudoElement?.startsWith('::view-transition'));
-      all.forEach(animation => { animation.pause(); animation.currentTime = 0; });
-      requestAnimationFrame(() => requestAnimationFrame(() => [...all, ...arriving].forEach(animation => animation.play())));
+      pictures.forEach(animation => { animation.pause(); animation.currentTime = 0; });
+      requestAnimationFrame(() => requestAnimationFrame(() => [...pictures, ...arriving].forEach(animation => animation.play())));
     }, () => arriving.forEach(animation => animation.play()));
     const settle = () => {
       if (morph !== transition) return;
@@ -380,6 +423,7 @@
       unname();
       // Safari draws a transition no further than the window: the strip behind its bar comes back with a fade.
       if (boardBleed() && onSummary()) uncoverBleed();
+      showFar();
     };
     transition.finished.then(settle, settle);
   }
@@ -409,7 +453,7 @@
     boardScroll = host.scrollLeft;
     host.querySelectorAll('.journal').forEach(journal => {
       const rail = journal.querySelector('.records');
-      if (rail) columnScroll.set(journal.dataset.sortId, rail.scrollTop);
+      if (rail && !journal.matches('.m-far')) columnScroll.set(journal.dataset.sortId, rail.scrollTop);
     });
   }
   /* ---------- Step 3: folding marked cards in a column ----------
@@ -483,15 +527,19 @@
     }, RECORD_RETURN);
   }
   // A freshly shown board (first visit, back from the upgrade page, or out of a list mode) and every page update.
-  function settleBoard() {
+  function settleBoard(only) {
     const host = board();
-    const fresh = !boardShown;
+    const shown = !boardShown;
     boardShown = Boolean(host);
     if (!host) return;
-    host.querySelectorAll('.journal').forEach(journal => {
+    (only || host.querySelectorAll('.journal')).forEach(journal => {
       const rail = journal.querySelector('.records');
       if (!rail) return;
-      const info = rail$(rail), id = journal.dataset.sortId, item = personOf(rail);
+      const info = rail$(rail), fresh = shown || info.late;
+      // Not laid out yet (hideFar): placed when it is.
+      info.late = fresh && journal.matches('.m-far');
+      if (journal.matches('.m-far')) return;
+      const id = journal.dataset.sortId, item = personOf(rail);
       const marks = markSignature(rail), count = item ? M.live(item).length : 0;
       /* A seeded person's forecast cards (and their marks) appear only once the seed engine has loaded, a moment
          after the page. Until then the column is not really placed: its marks changing then is the page loading,
@@ -531,7 +579,7 @@
       if (!folds(rail)) return;
       scrollColumn(rail, restingTop(rail));
     });
-    if (fresh || knownBoard !== host) {
+    if (shown || knownBoard !== host) {
       knownBoard = host;
       if (boardScroll) host.scrollLeft = boardScroll;
     }
@@ -833,9 +881,11 @@
   function fitCards(layout) {
     if (layout !== undefined && layout !== fitLayout) { fitLayout = layout; pendingFit = 'all'; }
     if (!pendingFit) return;
-    const chips = pendingFit === 'all' ? app.querySelectorAll('.record-chip') : [...pendingFit].filter(chip => chip.isConnected);
-    pendingFit = null;
-    fitCardsNow(chips);
+    const chips = pendingFit === 'all' ? [...app.querySelectorAll('.record-chip')] : [...pendingFit].filter(chip => chip.isConnected);
+    // Those of a column not laid out yet (hideFar) wait for the pass after it is.
+    const far = chips.filter(chip => chip.closest('.m-far'));
+    pendingFit = far.length ? new Set(far) : null;
+    fitCardsNow(far.length ? chips.filter(chip => !pendingFit.has(chip)) : chips);
   }
   function update() {
     updating = true;
@@ -886,12 +936,20 @@
   /* The sort and multi-select lists put 初始等级 on the name's line. Every row is its own grid, so the level
      column takes the widest level's width in all of them, measured, and the levels start at one edge. Where that name
      and the widest level do not fit on one line, every row puts the level under the name (.m-list-stacked). */
+  const listWidths = new Map();
   function alignListNames() {
     const listed = onSummary() && app.matches('.m-sort-mode,.multi-select-mode');
     if (!listed) { app.style.removeProperty('--m-list-level'); app.classList.remove('m-list-stacked'); return; }
     // The text's own width: scrollWidth reports the clipped width in WebKit once a name is cut short.
     const range = document.createRange();
-    const widestOf = selector => Math.ceil(Math.max(0, ...[...app.querySelectorAll(`.journals .journal-head ${selector}`)].map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().width; })));
+    const widthOf = node => {
+      if (node.closest('.m-far')) return listWidths.get(node.textContent) || 0;
+      range.selectNodeContents(node);
+      const { width } = range.getBoundingClientRect();
+      listWidths.set(node.textContent, width);
+      return width;
+    };
+    const widestOf = selector => Math.ceil(Math.max(0, ...[...app.querySelectorAll(`.journals .journal-head ${selector}`)].map(widthOf)));
     const widest = widestOf('.initial-level'), head = app.querySelector('.journals .journal-head');
     // The portrait's 106px and 8px between name and level; the sort list adds its 28px grip column.
     const room = head ? head.clientWidth - 114 - (app.matches('.m-sort-mode') ? 28 : 0) : Infinity;
@@ -941,7 +999,7 @@
     if (!onSummary() || app.matches('.m-sort-mode,.multi-select-mode')) return;
     const range = document.createRange();
     const textBox = node => { range.selectNodeContents(node); return range.getBoundingClientRect(); };
-    app.querySelectorAll('.journals .journal-head').forEach(head => {
+    app.querySelectorAll('.journals>.journal:not(.m-far) .journal-head').forEach(head => {
       const name = head.querySelector('h2'), level = head.querySelector('.initial-level'), img = head.querySelector('.journal-portrait img');
       if (!name || !level || !img) return;
       const figure = figureEdge(img);
