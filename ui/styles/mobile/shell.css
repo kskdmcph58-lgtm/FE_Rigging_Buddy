@@ -337,7 +337,6 @@
     font: 400 17px/22px var(--font-ui);
     box-shadow: none;
   }
-  .m-nav-button.strong { font-weight: 600; }
   .m-nav-button svg { width: 22px; height: 22px; flex-shrink: 0; }
   .m-nav-button.m-back { padding-left: 4px; gap: 5px; }
   .m-nav-button.m-back svg { width: 12px; height: 20px; }
