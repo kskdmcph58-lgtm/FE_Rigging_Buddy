@@ -498,9 +498,14 @@
       });
     }
     moves.push(...reveal());
-    // The first frame is held until it shows: the copies are drawn in it.
-    playOncePainted(moves);
-    Promise.all(moves.map(animation => animation.finished)).then(current.finish, () => {});
+    // The first frame is held until it shows: the copies are drawn in it. Then each starts afresh (cancel): iPhone
+    // Safari left some that only went on from their pause standing at that frame.
+    moves.forEach(animation => { animation.pause(); animation.currentTime = 0; });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (morph !== current) return;
+      moves.forEach(animation => { animation.cancel(); animation.play(); });
+      Promise.all(moves.map(animation => animation.finished)).then(current.finish, () => {});
+    }));
   }
   ['touchstart', 'wheel', 'keydown'].forEach(name => app.addEventListener(name, event => { if (event.target.closest?.('.journals')) morph?.finish(); }, { capture: true, passive: true }));
   window.addEventListener('resize', () => morph?.finish());
@@ -791,8 +796,8 @@
     const on = root.classList.contains('m-bleed');
     const list = app.matches('.m-sort-mode,.multi-select-mode');
     const scrollers = onSummary() ? [...app.querySelectorAll('.journals,.journals>.journal>.records')] : [];
-    // The board itself only moves sideways; in the list modes it is the list, and the columns' rails are hidden.
-    const still = scrollers.map(node => on && (!list && node.matches('.journals') || node.scrollHeight <= node.clientHeight));
+    // The board itself only moves sideways (mobile/summary.css); in the list modes it is the list, and the columns' rails are hidden.
+    const still = scrollers.map(node => on && (list || !node.matches('.journals')) && node.scrollHeight <= node.clientHeight);
     scrollers.forEach((node, index) => {
       const value = still[index] ? 'pan-x pinch-zoom' : '';
       if (node.style.touchAction !== value) node.style.touchAction = value;
@@ -1064,7 +1069,7 @@
       return width;
     };
     const widestOf = selector => Math.ceil(Math.max(0, ...[...app.querySelectorAll(`.journals .journal-head ${selector}`)].map(widthOf)));
-    const widest = widestOf('.initial-level'), head = app.querySelector('.journals .journal-head');
+    const widest = widestOf('.initial-level'), head = app.querySelector('.journals .journal:not(.m-far) .journal-head');
     // The portrait's 106px and 8px between name and level; the sort list adds its 28px grip column.
     const room = head ? head.clientWidth - 114 - (app.matches('.m-sort-mode') ? 28 : 0) : Infinity;
     app.classList.toggle('m-list-stacked', widestOf('h2') + widest > room);
