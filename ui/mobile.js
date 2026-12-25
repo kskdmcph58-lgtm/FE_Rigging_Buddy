@@ -17,7 +17,7 @@
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>'
   };
   // Display state for this visit only: never saved, reset when step 3 is left.
-  let sortMode = false, settingsOpen = false, nav = null, largeTitle = null, frame = 0;
+  let sortMode = false, sortWanted = false, settingsOpen = false, nav = null, largeTitle = null, frame = 0;
   // Watches #app for the changes that move the shell (set up at the end of this file).
   let watch = null;
   const columnScroll = new Map();
@@ -48,7 +48,7 @@
   document.addEventListener('rigging-slot-switch', () => {
     clearTimeout(saveTimer);
     columnScroll.clear(); recordCounts.clear(); columnMarks.clear();
-    boardScroll = 0; reloaded = null; knownBoard = null; boardShown = false; sortMode = false;
+    boardScroll = 0; reloaded = null; knownBoard = null; boardShown = false; sortMode = sortWanted = false;
     try { sessionStorage.removeItem(POSITIONS_KEY); } catch { /* Optional storage. */ }
   });
 
@@ -206,7 +206,7 @@
       return;
     }
     const action = button.dataset.mobileAction;
-    if (action === 'sort') setSortMode(!sortMode);
+    if (action === 'sort') setSortMode(!sortWanted);
     else if (action === 'settings') {
       settingsOpen = !settingsOpen;
       app.classList.toggle('m-settings-entering', settingsOpen);
@@ -226,10 +226,12 @@
 
   /* ---------- Step 3: board and list modes ---------- */
   function setSortMode(on) {
-    if (on === sortMode) return;
+    // The swap itself waits a frame for the browser (morphJournals); a second tap by then counts from here.
+    if (on === sortWanted) return;
+    sortWanted = on;
     rememberBoard();
     // Out of multi-select the list already stands.
-    if (listMode() && on) swapSortMode(on);
+    if (listMode() && on && !morph) swapSortMode(on);
     else morphJournals(() => swapSortMode(on));
   }
   function swapSortMode(on) {
@@ -708,7 +710,7 @@
       fitCards();
       return;
     }
-    if (!onSummary()) { sortMode = false; settingsOpen = false; }
+    if (!onSummary()) { sortMode = sortWanted = false; settingsOpen = false; }
     applyClasses();
     refreshNav();
     layoutBoard();
