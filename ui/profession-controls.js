@@ -1412,7 +1412,8 @@ function examDialog(item, c, stats) {
       // How many cards each tier stop keeps, in the levels now chosen.
       if (track) for (const stop of track.querySelectorAll('.tier-stop')) stop.querySelector('.tier-count').textContent = String(entries.filter(entry => entry.tier <= Number(stop.dataset.tier)).length);
       filter();
-      late.start(rest, first || !UI_MEDIA.coarseInput.matches ? [] : farCards(bottom));
+      // The keyboard's focus follows a marked card, which has to be in the layout for that.
+      late.start(rest, first || !UI_MEDIA.coarseInput.matches || document.documentElement.dataset.inputMode === 'keyboard' ? [] : farCards(bottom));
     };
     const pickValue = name => dialog.querySelector(`[data-pick-value="${name}"]`);
     const setCap = (value, animate = true) => {
