@@ -488,7 +488,7 @@
   #app.summary-page.multi-select-mode .summary-top .selection-toolbar-anchor { justify-self: stretch; }
   #app.summary-page.multi-select-mode .summary-top .selection-toolbar {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: minmax(76px, 88px) repeat(2, minmax(52px, 1fr)) minmax(76px, 88px);
     align-items: center;
     gap: 8px;
   }
@@ -504,22 +504,18 @@
     line-height: 20px;
     white-space: nowrap;
   }
-  #app.summary-page.multi-select-mode .summary-top .selection-toolbar button[data-action="multi-select"] { grid-row: 1; grid-column: 4 / 7; justify-self: end; min-width: 88px; padding: 0 12px; }
-  #app.summary-page.multi-select-mode .summary-top [data-action="select-all-rows"] { grid-row: 2; grid-column: 1 / 3; }
-  #app.summary-page.multi-select-mode .summary-top [data-action="invert-rows"] { grid-row: 2; grid-column: 3 / 5; }
-  #app.summary-page.multi-select-mode .summary-top [data-action="clear-row-selection"] { grid-row: 2; grid-column: 5 / 7; }
-  #app.summary-page.multi-select-mode .summary-top [data-action="batch-expectation"] { grid-row: 3; grid-column: 1 / 5; }
-  #app.summary-page.multi-select-mode .summary-top [data-action="delete-selected-characters"] { grid-row: 3; grid-column: 5 / 7; }
-  /* 清空记录 follows the count on the first line, as wide as the buttons below (two of the six columns). It stands
-     clear of the widest count (two digits, 72px), so it never moves as the count changes. */
+  #app.summary-page.multi-select-mode .summary-top .selection-toolbar button[data-action="multi-select"] { grid-row: 1; justify-self: end; min-width: 88px; padding: 0 12px; }
+  /* Phones: the four-character buttons share one width down both sides (narrower only where the screen is), 全选 and
+     反选 take what is left between them. The two destructive actions stand together at the leading side. */
   @media (width <= 600px) {
-    #app.summary-page.multi-select-mode .summary-top .selection-toolbar button[data-action="clear-selected-records"] {
-      grid-row: 1;
-      grid-column: 1 / -1;
-      justify-self: start;
-      width: calc((100% - 16px) / 3);
-      margin-left: 82px;
-    }
+    #app.summary-page.multi-select-mode .summary-top .selection-toolbar button { padding: 0 4px; }
+    #app.summary-page.multi-select-mode .summary-top .selection-toolbar button[data-action="multi-select"] { grid-column: 4; justify-self: stretch; min-width: 0; padding: 0 4px; }
+    #app.summary-page.multi-select-mode .summary-top [data-action="delete-selected-characters"] { grid-row: 2; grid-column: 1; }
+    #app.summary-page.multi-select-mode .summary-top [data-action="select-all-rows"] { grid-row: 2; grid-column: 2; }
+    #app.summary-page.multi-select-mode .summary-top [data-action="invert-rows"] { grid-row: 2; grid-column: 3; }
+    #app.summary-page.multi-select-mode .summary-top [data-action="clear-row-selection"] { grid-row: 2; grid-column: 4; }
+    #app.summary-page.multi-select-mode .summary-top [data-action="clear-selected-records"] { grid-row: 3; grid-column: 1; }
+    #app.summary-page.multi-select-mode .summary-top [data-action="batch-expectation"] { grid-row: 3; grid-column: 3 / 5; }
   }
   /* Tablets: one line — count, the five actions, then 完成多选 at the trailing gutter. */
   @media (width > 600px) {
