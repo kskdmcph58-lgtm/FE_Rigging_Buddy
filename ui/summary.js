@@ -279,7 +279,11 @@ const gap = (a, b) => Math.max(0, b.left - a.right, a.left - b.right) + Math.max
    columns: a fresh page is built before those classes, when a card still has another height. */
 function sizePendingCards() {
   if (page !== 'summary' || !app.querySelector(':scope>.journals .card-pending')) return;
-  const card = app.querySelector(':scope>.journals .record-chip:not(.card-pending)');
+  const find = () => app.querySelector(':scope>.journals .record-chip:not(.card-pending)');
+  // A board just built holds stand-ins only: one card is drawn to measure, or the columns are too short to go back to
+  // where they were.
+  if (!find()) setCards([app.querySelector(':scope>.journals .card-pending')], true);
+  const card = find();
   if (!card) return;
   const height = `${card.getBoundingClientRect().height}px`;
   if (app.style.getPropertyValue('--pending-card-height') !== height) app.style.setProperty('--pending-card-height', height);
