@@ -12,7 +12,7 @@ function playOncePainted(animations) {
 // Slides a segmented control's raised block to the side just chosen (most redraws rebuild it, so CSS cannot).
 function slideSegment(segment, toSecond) {
   if (!motionAllowed()) return;
-  playOncePainted([segment.animate({ transform: toSecond ? ['translateX(0)', 'translateX(100%)'] : ['translateX(100%)', 'translateX(0)'] },
+  playOncePainted([segment.animate({ transform: [`translateX(${toSecond ? '-100%' : '100%'})`, 'none'] },
     { duration: MOTION.large, easing: MOTION.ease, pseudoElement: '::before' })]);
 }
 // The dialog's result is already delivered; it stays only for its CSS fade and ignores input.
