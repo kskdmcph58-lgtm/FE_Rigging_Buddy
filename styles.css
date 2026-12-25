@@ -234,7 +234,10 @@ html[data-input-mode="keyboard"] .recommend-slider:focus-visible {
 }
 .part3-segment:has(#part3-on:checked)::before,
 .route-segment:has([value="other"]:checked)::before {
-  transform: translateX(100%);
+  /* Held by the right edge: moved over by its own width, it stopped short of the edge at fractional widths. */
+  left: 50%;
+  right: 0;
+  width: auto;
 }
 :is(.part3-segment,.route-segment) label {
   position: relative;
