@@ -34,6 +34,8 @@ if (!CSS.supports('overlay', 'auto') && HTMLElement.prototype.showPopover) {
     this.inert = true;
     this.style.display = display;
     this.popover = 'manual';
+    // inert must be laid out first, or the popover takes the focus close() has just given back.
+    void this.offsetWidth;
     this.showPopover();
     const fade = pseudoElement => this.animate({ opacity: [1, 0] }, { duration: MOTION.fast, fill: 'forwards', pseudoElement });
     const over = () => { if (this.matches(':popover-open')) this.hidePopover(); };
