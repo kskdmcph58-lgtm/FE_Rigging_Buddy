@@ -1113,7 +1113,11 @@ app.addEventListener('click', async e => {
   if (b.dataset.rowSelect) { selectRow(b.dataset.rowSelect, { shiftKey:e.shiftKey, ctrlKey:e.ctrlKey, metaKey:e.metaKey }); return; }
   if (b.dataset.expectationEdit) { openExpectationEditor([b.dataset.expectationEdit]); return; }
   if (b.dataset.expectationDetail) { if(b.hasAttribute('data-record-expectation'))openRecordExpectationDetails();else openExpectationDetails(b.dataset.expectationDetail); return; }
-  if (b.dataset.action === 'multi-select') { multiSelectMode = setupToggleAfterCommit ?? !multiSelectMode; setupToggleAfterCommit=null; if (!multiSelectMode) rowSelection.clear(); refreshRowSelection(); return; }
+  if (b.dataset.action === 'multi-select') {
+    const toggle = () => { multiSelectMode = setupToggleAfterCommit ?? !multiSelectMode; setupToggleAfterCommit=null; if (!multiSelectMode) rowSelection.clear(); refreshRowSelection(); };
+    if (page === 'summary' && window.RiggingBoard) RiggingBoard.fold(toggle); else toggle();
+    return;
+  }
   if (b.dataset.action === 'select-all-rows') { rowIds().forEach(id => rowSelection.add(id)); refreshRowSelection(); return; }
   if (b.dataset.action === 'clear-row-selection') { rowSelection.clear(); selectionAnchor = null; refreshRowSelection(); return; }
   if (b.dataset.action === 'invert-rows') { rowIds().forEach(id => rowSelection.has(id) ? rowSelection.delete(id) : rowSelection.add(id)); refreshRowSelection(); return; }

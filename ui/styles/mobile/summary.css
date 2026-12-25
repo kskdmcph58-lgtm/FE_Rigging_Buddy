@@ -1121,7 +1121,7 @@
     object-position: 0 0;
     animation-duration: var(--motion-base);
   }
-  /* The portrait and its bubble, lifted out: scaled whole, nothing behind them. */
+  /* The portrait, its bubble and its check, lifted out: scaled whole, nothing behind them. */
   .m-morphing::view-transition-group(*.journal-part) { overflow: visible; border-radius: 0; background: none; }
   .m-morphing::view-transition-old(*.journal-part),.m-morphing::view-transition-new(*.journal-part) { object-fit: fill; }
 
