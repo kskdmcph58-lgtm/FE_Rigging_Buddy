@@ -762,7 +762,7 @@ function betterDialog(title, current, groups, change = null) {
       if (rideLines.size && UI_MEDIA.wideRecordRow.matches) for (const node of dialog.betterNodes) node.querySelectorAll('.better-entry[data-choice]').forEach(fillRides);
       unlockBetterSize(dialog); layoutBetter(dialog); lockBetterSize(dialog); layoutBetter(dialog);
     };
-    dialog.addEventListener('close', () => { window.removeEventListener('resize', relayout); retireDialog(dialog); resolve(chosen); }, { once: true });
+    dialog.addEventListener('close', () => { window.removeEventListener('resize', relayout); UI_MEDIA.wideRecordRow.removeEventListener('change', relayout); retireDialog(dialog); resolve(chosen); }, { once: true });
     document.body.append(dialog);
     dialog.betterNodes = [...dialog.querySelectorAll('.better-side-others .better-node')];
     /* showModal lays the dialog out at once. The phone layout measures nothing, so it is filtered and stacked
@@ -785,6 +785,8 @@ function betterDialog(title, current, groups, change = null) {
       unlockedOnly = keptScope; setCap(keptCap);
     } else { lockBetterSize(dialog); layoutBetter(dialog); }
     window.addEventListener('resize', relayout);
+    // WebKit can send resize before the query has changed.
+    UI_MEDIA.wideRecordRow.addEventListener('change', relayout);
     /* Touch: nothing starts chosen, so focus the dialog itself (focusing an option would light it). */
     if (UI_MEDIA.coarseInput.matches) { dialog.tabIndex = -1; dialog.style.outline = 'none'; dialog.focus({ preventScroll: true }); }
     else dialog.querySelector('button.better-option')?.focus({ preventScroll: true });
@@ -1831,7 +1833,8 @@ function examDialog(item, c, stats) {
     headerObserver.observe(unlockedList);
     map.addEventListener('scroll', queueCaption, { passive: true });
     window.addEventListener('resize', mobile);
-    dialog.addEventListener('close', () => { late.stop(); headerObserver.disconnect(); cancelAnimationFrame(captionFrame); map.removeEventListener('scroll', queueCaption); details.dispose(); stopCollapseAnimation(); disposeLevelRange?.(); window.removeEventListener('resize', mobile); retireDialog(dialog); resolve(); }, { once: true });
+    UI_MEDIA.wideRecordRow.addEventListener('change', mobile);
+    dialog.addEventListener('close', () => { late.stop(); headerObserver.disconnect(); cancelAnimationFrame(captionFrame); map.removeEventListener('scroll', queueCaption); details.dispose(); stopCollapseAnimation(); disposeLevelRange?.(); window.removeEventListener('resize', mobile); UI_MEDIA.wideRecordRow.removeEventListener('change', mobile); retireDialog(dialog); resolve(); }, { once: true });
     mobile();
     draw(true);
     setCap(cap, false);
