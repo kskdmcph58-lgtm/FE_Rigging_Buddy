@@ -257,7 +257,7 @@
      once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
      screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
      The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble and its check go along.
-     The board's first column on screen folds quicker than the rest, and opens last on the way back.
+     The board's first column on screen folds and opens quicker than the rest.
      Browsers without view transitions fade instead (playListMode); so does Safari on iOS, which shifts the cards as one
      starts and leaves the portraits' background brighter after it. */
   const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
@@ -313,11 +313,11 @@
         top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
       const [first] = [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
-      const quick = { duration: 100, delay: listMode() ? 0 : 200 };
+      const quick = { duration: 100 };
       document.getAnimations().forEach(({ effect }) => {
-        if (['journal', 'face', 'tip'].some(group => effect.pseudoElement?.endsWith(`(${group}-${first})`))) effect.updateTiming(quick);
         // The checks come once the rows are nearly in place, and go first.
-        else if (effect.pseudoElement?.startsWith('::view-transition-new(check-')) effect.updateTiming(CHECK_IN);
+        if (effect.pseudoElement?.startsWith('::view-transition-new(check-')) effect.updateTiming(CHECK_IN);
+        else if (['journal', ...Object.keys(PARTS)].some(group => effect.pseudoElement?.endsWith(`(${group}-${first})`))) effect.updateTiming(quick);
       });
       moving.forEach(id => {
         if (!before.has(id) || !after.has(id)) return;
@@ -330,7 +330,7 @@
           if (start) move(part, on(from, start), on(to, end));
         });
         if (is.parts.check) root.animate({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
-        else if (was.parts.check) root.animate({ transform: [...CHECK_SCALE].reverse() }, { duration: MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
+        else if (was.parts.check) root.animate({ transform: [...CHECK_SCALE].reverse() }, { duration: id === first ? quick.duration : MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
       });
     }, () => {});
     const settle = () => {
