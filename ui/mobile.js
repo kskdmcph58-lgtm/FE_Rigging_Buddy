@@ -238,26 +238,35 @@
     sortMode = on;
     if (on && typeof multiSelectMode !== 'undefined' && multiSelectMode) {
       // Sorting and multi-select share the list view; leaving one keeps the other's selection rules.
-      app.querySelector('[data-action="multi-select"]')?.click();
+      swapping = true;
+      try { app.querySelector('[data-action="multi-select"]')?.click(); } finally { swapping = false; }
     }
     applyClasses();
     refreshNav();
     window.scrollTo(0, 0);
     schedule();
   }
+  /* 多选 opens the same list (app.js): its columns fold and open the same way. */
+  let swapping = false;
+  function foldBoard(swap) {
+    if (!media.matches || !onSummary() || swapping) { swap(); return; }
+    rememberBoard();
+    morphJournals(swap);
+  }
   /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
      once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
      screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
-     The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble goes along.
+     The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble and its check go along.
      The board's first column on screen folds quicker than the rest, and opens last on the way back.
      Browsers without view transitions fade instead (playListMode); so does Safari on iOS, which shifts the cards as one
      starts and leaves the portraits' background brighter after it. */
+  const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
   let morph = null;
   function morphJournals(swap) {
     morph?.skipTransition();
     if (!motionAllowed() || !document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); return; }
     const lift = CSS.supports('view-transition-class', 'journal-part');
-    const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)' };
+    const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select' };
     const measure = () => {
       const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
       app.querySelectorAll('.journals>.journal').forEach(node => {
@@ -279,7 +288,8 @@
       box.node.style.viewTransitionName = `journal-${id}`;
       Object.entries(box.parts).forEach(([part, item]) => { item.node.style.viewTransitionName = `${part}-${id}`; item.node.style.viewTransitionClass = 'journal-part'; });
     });
-    const unname = box => [box.node, ...Object.values(box.parts).map(item => item.node)].forEach(node => { node.style.viewTransitionName = node.style.viewTransitionClass = ''; });
+    // All of them: a transition cut short by another tap leaves its own behind.
+    const unname = () => app.querySelectorAll('[style*="view-transition"]').forEach(node => { node.style.viewTransitionName = node.style.viewTransitionClass = ''; });
     const shown = boxes => [...boxes].filter(([, box]) => box.shown).map(([id]) => id);
     const before = measure();
     let after, moving = shown(before);
@@ -291,7 +301,7 @@
       if (!onSummary()) { transition.skipTransition(); return; }
       cancelAnimationFrame(frame);
       update();
-      before.forEach(unname);
+      unname();
       after = measure();
       name(after, shown(after));
       moving = [...new Set([...moving, ...shown(after)])];
@@ -302,28 +312,32 @@
       const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
         top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
-      const [first] = [...(sortMode ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
-      const late = sortMode ? 0 : 100;
-      if (late) document.getAnimations().forEach(({ effect }) => {
-        if ([`(journal-${first})`, `(face-${first})`, `(tip-${first})`].some(group => effect.pseudoElement?.endsWith(group))) effect.updateTiming({ delay: late });
+      const [first] = [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
+      const quick = { duration: 100, delay: listMode() ? 0 : 200 };
+      document.getAnimations().forEach(({ effect }) => {
+        if (['journal', 'face', 'tip'].some(group => effect.pseudoElement?.endsWith(`(${group}-${first})`))) effect.updateTiming(quick);
+        // The checks come once the rows are nearly in place, and go first.
+        else if (effect.pseudoElement?.startsWith('::view-transition-new(check-')) effect.updateTiming(CHECK_IN);
       });
       moving.forEach(id => {
         if (!before.has(id) || !after.has(id)) return;
         const was = before.get(id), is = after.get(id), from = near(was, is), to = near(is, was);
-        const move = (group, start, end) => root.animate([state(start), { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? { duration: 200, delay: late } : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
+        const move = (group, start, end) => root.animate([state(start), { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? quick : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
         const on = (box, item) => ({ ...item, left: box.left + item.left, top: box.top + item.top });
         move('journal', from, to);
         Object.keys(PARTS).forEach(part => {
           const start = was.parts[part] || is.parts[part], end = is.parts[part] || was.parts[part];
           if (start) move(part, on(from, start), on(to, end));
         });
+        if (is.parts.check) root.animate({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
+        else if (was.parts.check) root.animate({ transform: [...CHECK_SCALE].reverse() }, { duration: MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
       });
     }, () => {});
     const settle = () => {
       if (morph !== transition) return;
       morph = null;
       root.classList.remove('m-morphing');
-      [before, after].forEach(boxes => boxes?.forEach(unname));
+      unname();
     };
     transition.finished.then(settle, settle);
   }
@@ -340,9 +354,13 @@
   function playListMode() {
     const mode = onSummary() ? listMode() : null, swapped = mode !== null && shownMode !== null && mode !== shownMode;
     shownMode = mode;
-    if (swapped && motionAllowed() && !morph) playOncePainted([app.querySelector('.journals').animate({ opacity: [.4, 1] }, { id: 'list-mode', duration: MOTION.base, easing: 'ease-out' })]);
+    if (!swapped || !motionAllowed() || morph) return;
+    const checks = [...app.querySelectorAll('.multi-select-mode .journal>.row-select')].filter(node => node.getBoundingClientRect().top < innerHeight);
+    playOncePainted([app.querySelector('.journals').animate({ opacity: [.4, 1] }, { id: 'list-mode', duration: MOTION.base, easing: 'ease-out' }),
+      ...checks.map(node => node.animate({ opacity: [0, 1], transform: CHECK_SCALE }, { duration: MOTION.large, easing: MOTION.ease }))]);
   }
-  function board() { return onSummary() && app.classList.contains('m-board') ? app.querySelector('.journals') : null; }
+  // Entering 多选 the list stands at once, a frame before the board's class goes: its scroll is not the board's.
+  function board() { return onSummary() && !listMode() && app.classList.contains('m-board') ? app.querySelector('.journals') : null; }
   function rememberBoard() {
     const host = board();
     if (!host) return;
@@ -904,6 +922,7 @@
   // ui/summary.js swaps cards for stand-ins of the same size and back: nothing here depends on that, so those writes
   // do not cost a pass over the whole board. Writes made before still schedule one.
   window.RiggingBoard = {
+    fold: foldBoard,
     quiet(run) {
       if (matters(watch.takeRecords())) schedule();
       quieting = true;
