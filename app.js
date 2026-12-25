@@ -1568,6 +1568,7 @@ upgradeHeldRecordDraft();
 restoreAfterAppUpdate();
 restoreRecordPage();
 render();
+updateTitle();
 /* On load, the desktop record rails of people with a seed are placed on their records first and again once the
    engine adds the forecast rows, which showed the wrong cards for a moment. The summary stays hidden until the
    engine is ready (or fails, or takes too long), so it appears once, already in place. After render(), so its
