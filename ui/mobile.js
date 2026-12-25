@@ -269,6 +269,8 @@
     root.classList.add('m-morphing');
     const transition = morph = document.startViewTransition(() => {
       swap();
+      // The page was left within the frame the browser took to begin.
+      if (!onSummary()) { transition.skipTransition(); return; }
       cancelAnimationFrame(frame);
       update();
       before.forEach(box => { box.node.style.viewTransitionName = ''; });
@@ -277,6 +279,7 @@
       moving = [...new Set([...moving, ...shown(after)])];
     });
     transition.ready.then(() => {
+      if (!after) return;
       // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
       const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
         top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
@@ -286,12 +289,13 @@
         root.animate([state(near(before.get(id), after.get(id))), { ...state(near(after.get(id), before.get(id))), opacity: after.get(id).shown ? 1 : 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(journal-${id})` });
       });
     }, () => {});
-    transition.finished.then(() => {
+    const settle = () => {
       if (morph !== transition) return;
       morph = null;
       root.classList.remove('m-morphing');
       app.querySelectorAll('.journals>.journal').forEach(node => { node.style.viewTransitionName = ''; });
-    });
+    };
+    transition.finished.then(settle, settle);
   }
   function applyClasses() {
     const active = media.matches && onSummary();
