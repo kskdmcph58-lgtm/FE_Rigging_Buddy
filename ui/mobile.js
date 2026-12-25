@@ -802,13 +802,6 @@
     },
     deferCardFit
   };
-  // Search history on touch: WebKit never focuses a tapped button, so the search box's focusout (app.js) sees no
-  // relatedTarget and hides the list before the tap's click lands. Keeping focus in the field lets the click through.
-  const keepSearchFocus = event => {
-    if (media.matches && event.target.closest?.('#search-history button')) event.preventDefault();
-  };
-  app.addEventListener('pointerdown', keepSearchFocus);
-  app.addEventListener('mousedown', keepSearchFocus);
   app.addEventListener('scroll', onBoardScroll, true);
   /* A mouse wheel over the column heads (portrait, name, buttons) moves the board sideways; the column snap
      points turn each notch into the next column. Over a column's cards it still scrolls that column, and a
