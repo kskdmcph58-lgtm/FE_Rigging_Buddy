@@ -260,11 +260,30 @@
      The board's first column on screen folds and opens quicker than the rest.
      Browsers without view transitions fade instead (playListMode); so does Safari on iOS, which shifts the cards as one
      starts and leaves the portraits' background brighter after it. */
+  // Above the list, what a swap brings in (the count, the buttons, the totals on the way back) comes down into place row by
+  // row, done as the rows arrive. Call before the swap; the returned call, after it, holds them at the start.
+  const TOP_PARTS = '.summary-top :is(button,.metrics,.selection-count)';
+  function revealTop() {
+    const widths = () => new Map([...app.querySelectorAll(TOP_PARTS)].map(node => [node, node.getBoundingClientRect()]).filter(([, box]) => box.width));
+    const before = widths();
+    return () => {
+      const fresh = [...widths()].filter(([node, box]) => Math.abs((before.get(node)?.width ?? 0) - box.width) > 1);
+      const rows = [...new Set(fresh.map(([, box]) => Math.round(box.bottom)))].sort((a, b) => a - b);
+      return fresh.map(([node, box]) => {
+        const animation = node.animate([{ opacity: 0, transform: 'translateY(-6px)' }, {}],
+          { id: 'top-in', duration: MOTION.base, delay: 60 + 40 * Math.min(2, rows.indexOf(Math.round(box.bottom))), easing: 'ease-out', fill: 'backwards' });
+        animation.pause();
+        return animation;
+      });
+    };
+  }
   const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
   let morph = null;
   function morphJournals(swap) {
     morph?.skipTransition();
-    if (!motionAllowed() || !document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); return; }
+    if (!motionAllowed()) { swap(); return; }
+    const reveal = revealTop();
+    if (!document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); playOncePainted(reveal()); return; }
     const lift = CSS.supports('view-transition-class', 'journal-part');
     const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select' };
     const measure = () => {
@@ -292,8 +311,11 @@
     const unname = () => app.querySelectorAll('[style*="view-transition"]').forEach(node => { node.style.viewTransitionName = node.style.viewTransitionClass = ''; });
     const shown = boxes => [...boxes].filter(([, box]) => box.shown).map(([id]) => id);
     const before = measure();
-    let after, moving = shown(before);
+    let after, arriving = [], moving = shown(before);
     name(before, moving);
+    // Only what it was is a picture, fading out; what it becomes is the page itself, so its buttons work at once.
+    const top = app.querySelector('.summary-top');
+    if (top && lift) { top.style.viewTransitionName = 'list-top'; top.style.viewTransitionClass = 'journal-part'; }
     root.classList.add('m-morphing');
     const transition = morph = document.startViewTransition(() => {
       swap();
@@ -305,8 +327,10 @@
       after = measure();
       name(after, shown(after));
       moving = [...new Set([...moving, ...shown(after)])];
+      arriving = reveal();
     });
     transition.ready.then(() => {
+      arriving.forEach(animation => animation.play());
       if (!after) return;
       // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
       const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
@@ -332,7 +356,7 @@
         if (is.parts.check) root.animate({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
         else if (was.parts.check) root.animate({ transform: [...CHECK_SCALE].reverse() }, { duration: id === first ? quick.duration : MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
       });
-    }, () => {});
+    }, () => arriving.forEach(animation => animation.play()));
     const settle = () => {
       if (morph !== transition) return;
       morph = null;
