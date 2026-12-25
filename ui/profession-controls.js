@@ -1086,8 +1086,7 @@ function examMiniStats(entry) {
     return `<span class="mini-stat ${gain ? 'active more' : loss ? 'less' : ''}" style="--row:${i < 5 ? i + 1 : i - 3};--col:${i < 5 ? 1 : 2}"><span>${stat}</span><b>${text}</b></span>`;
   }).join('')}</span>`;
 }
-// Sets a list's cards. Any change puts them all back in: Chrome can lose the click area of cards left in place while
-// others come and go.
+// Sets a list's cards.
 function placeCards(box, cards) {
   if (box.children.length !== cards.length || cards.some((card, i) => card !== box.children[i])) box.replaceChildren(...cards);
 }
@@ -1149,6 +1148,8 @@ function examAnimate(dialog, change, root = dialog) {
   const was = inView();
   for (const node of cards()) before.set(node.dataset.key, { node, box: node.getBoundingClientRect(), unlocked: Boolean(node.closest('.exam-unlocked')) });
   change();
+  // Every list's cards go back in: Chrome can lose the click area of cards left in place while others come and go.
+  for (const box of root.querySelectorAll(root === dialog ? '.exam-col .exam-nodes' : '.exam-nodes')) box.replaceChildren(...box.children);
   if (reduceMotion()) return;
   // Cards out of view take their places at once.
   const near = box => box.bottom > frame.top && box.top < frame.bottom;
@@ -1423,9 +1424,7 @@ function examDialog(item, c, stats) {
         for (const stop of track.querySelectorAll('.tier-stop')) stop.classList.toggle('in', Number(stop.dataset.tier) <= cap);
       }
       if (pickValue('tier')) pickValue('tier').innerHTML = tierPickValue(cap);
-      // The cards go back in whole, as placeCards does: Chromium can miss taps on those left in place.
-      if (animate) examAnimate(dialog, () => { filter(); for (const box of dialog.querySelectorAll('.exam-col .exam-nodes')) box.replaceChildren(...box.children); });
-      else filter();
+      if (animate) examAnimate(dialog, filter); else filter();
     };
     // Shows a range on the slider without counting it yet (while a thumb is dragged).
     const levels = dialog.querySelector('.exam-levels');
