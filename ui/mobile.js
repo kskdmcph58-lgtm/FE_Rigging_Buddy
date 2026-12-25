@@ -569,6 +569,16 @@
     if (left > 0) { setTimeout(watchKeyboard, Math.min(left, 200)); return; }
     typing = false; root.classList.remove('m-typing');
     schedule();
+    if (onSummary() && motionAllowed() && !document.querySelector('dialog[open]')) uncoverBleed();
+  }
+  // The strip behind the bar fills with cards again: a cover in the page's colour fades off it.
+  function uncoverBleed() {
+    const cover = document.createElement('div');
+    cover.setAttribute('aria-hidden', 'true');
+    cover.style.cssText = `position:absolute;z-index:29;left:0;top:${window.innerHeight}px;width:100%;height:${BOARD_BLEED}px;background:var(--bg);pointer-events:none`;
+    document.body.append(cover);
+    const remove = () => cover.remove();
+    cover.animate({ opacity: [1, 0] }, { duration: MOTION.medium, easing: 'ease-out', fill: 'forwards' }).finished.then(remove, remove);
   }
   if (BOARD_BLEED) {
     document.addEventListener('focusin', () => { if (!typing && typingField()) { typing = true; root.classList.add('m-typing'); watchKeyboard(); } });
