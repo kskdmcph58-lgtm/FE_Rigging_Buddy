@@ -670,7 +670,10 @@ function closeStyledSelect(restore = false) {
 }
 // Places a styled option list under (or above) its button; the shared close handlers below dismiss it.
 function showStyledList(button, list) {
-  (button.closest('dialog')||document.body).append(list);
+  const dialog=button.closest('dialog');
+  // A dialog still opening moves its fixed children along: it takes its final place before the button is measured.
+  dialog?.getAnimations().forEach(animation=>animation.finish());
+  (dialog||document.body).append(list);
   styledSelect={button,list};button.setAttribute('aria-expanded','true');
   const r=button.getBoundingClientRect(), availableBelow=innerHeight-r.bottom-12, availableAbove=r.top-12;
   list.style.width=`${Math.min(innerWidth-24,Math.max(r.width,list.scrollWidth+2))}px`;
