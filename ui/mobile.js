@@ -508,7 +508,7 @@
         // Like the desktop after 记录升级: show the record just added, then settle 5s later.
         const latest = added && [...rail.querySelectorAll('.record-chip[data-edit]')].pop();
         if (latest) {
-          scrollColumn(rail, cardOffset(rail, latest) + latest.offsetHeight - rail.clientHeight + 20, 0);
+          scrollColumn(rail, cardOffset(rail, latest) + latest.offsetHeight - (rail.clientHeight - boardBleed()) + 20, 0);
           scheduleColumnReturn(rail);
         } else if (fresh && sameMarks && columnScroll.has(id)) {
           // Nothing changed while the board was away: back where it was read, then to rest as after any scroll.
@@ -550,9 +550,14 @@
   // changes as Safari shows or hides its toolbars. A screen too short for a usable board (a landscape phone with
   // the settings open) keeps a 200px board and lets the page scroll instead.
   const BOARD_MIN = 200, root = document.documentElement;
+  // iPhone Safari's bar floats over the page: window.innerHeight ends above it, but the page is painted down to the
+  // screen's edge, behind the bar, as far as it has content. So there the board runs on this far past the window
+  // (more than the bar ever takes) and its scrollers keep the same length free at their end.
+  const BOARD_BLEED = CSS.supports('-webkit-touch-callout', 'none') ? 180 : 0;
+  const boardBleed = () => root.classList.contains('m-fit') ? BOARD_BLEED : 0;
   function layoutBoard() {
     const host = onSummary() ? app.querySelector('.journals') : null;
-    if (!host) { app.style.removeProperty('--m-board-height'); root.classList.remove('m-fit'); return; }
+    if (!host) { ['--m-board-height', '--m-board-bleed'].forEach(name => app.style.removeProperty(name)); root.classList.remove('m-fit'); return; }
     // Lock before measuring: the lock drops the body's 100vh minimum, and the page must sit at the top.
     root.classList.add('m-fit');
     if (window.scrollY) window.scrollTo(0, 0);
@@ -561,15 +566,16 @@
     // Whatever the page puts under the board (main's padding and the like), measured, not assumed.
     const after = Math.max(0, document.body.getBoundingClientRect().bottom - box.bottom);
     // The board runs to the bottom of the window and the columns are open at the bottom, so the cards run on
-    // to the window's edge; the rail's bottom padding (the safe area, mobile/summary.css) lets the last card
-    // come up clear of the home indicator. Safari does not paint the page beside its expanded bottom bar, so
-    // the board does not reach past the window.
+    // to the window's edge, and in iPhone Safari on behind its bar (BOARD_BLEED); the rail's bottom padding
+    // (mobile/summary.css) lets the last card come up clear of the bar and the home indicator.
     const fit = Math.floor(window.innerHeight - top - after);
     const fits = fit >= BOARD_MIN;
     root.classList.toggle('m-fit', fits);
-    const height = `${Math.max(BOARD_MIN, fit)}px`;
+    const bleed = boardBleed();
     // Write only on a change: most page updates leave the height as it is.
-    if (app.style.getPropertyValue('--m-board-height') !== height) app.style.setProperty('--m-board-height', height);
+    for (const [name, value] of [['--m-board-height', `${Math.max(BOARD_MIN, fit) + bleed}px`], ['--m-board-bleed', `${bleed}px`]]) {
+      if (app.style.getPropertyValue(name) !== value) app.style.setProperty(name, value);
+    }
   }
   /* Forecasts load as a column is scrolled: once its last card comes within a screen of the bottom of the card
      area, ten more rows are added (to LV 99). Computing rows costs next to nothing; drawing cards is what costs,
@@ -782,7 +788,7 @@
       clearStoryMotion();
       removeNav();
       ['m-sort-mode', 'm-settings-open', 'm-board', 'm-list-stacked'].forEach(name => app.classList.remove(name));
-      app.style.removeProperty('--m-board-height'); app.style.removeProperty('--m-list-level');
+      ['--m-board-height', '--m-board-bleed', '--m-list-level'].forEach(name => app.style.removeProperty(name));
       root.classList.remove('m-fit');
       // Out of the shell a card has the desktop's height again; the stand-ins follow (ui/summary.js).
       sizePendingCards();
@@ -986,6 +992,9 @@
     host.scrollTo({ left: wheelTarget, behavior: motionAllowed() ? 'smooth' : 'auto' });
   }, { passive: false });
   window.addEventListener('scroll', () => { if (nav) updateCollapse(); }, { passive: true });
+  // The board behind Safari's bar (BOARD_BLEED) is no room to scroll into: a locked page moved by a script or a focus
+  // goes back up, except under the keyboard, where Safari moves it to show the field.
+  window.addEventListener('scroll', () => { if (boardBleed() && window.scrollY > 0 && !document.activeElement?.matches('input,textarea')) window.scrollTo(0, 0); }, { passive: true });
   window.addEventListener('resize', schedule);
   // Safari's toolbars and rotation change the visible height without always firing a window resize.
   window.visualViewport?.addEventListener('resize', schedule);

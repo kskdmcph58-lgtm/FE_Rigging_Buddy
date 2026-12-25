@@ -940,7 +940,8 @@ function startSortScroll(gesture) {
       owed -= step;
       const list = sortList(), box = list?.getBoundingClientRect();
       const nearEdge = (top, bottom) => gesture.y < top ? -step : gesture.y > bottom ? step : 0;
-      const page = nearEdge(60, window.innerHeight - 60), inner = list ? nearEdge(box.top + 48, box.bottom - 48) : 0;
+      // The list runs on behind iPhone Safari's bar (ui/mobile.js BOARD_BLEED), and its page is locked.
+      const page = list ? 0 : nearEdge(60, window.innerHeight - 60), inner = list ? nearEdge(box.top + 48, Math.min(box.bottom, window.innerHeight) - 48) : 0;
       if (page && !gesture.scrollFinger) window.scrollBy(0, page);
       if (inner && !gesture.scrollFinger) list.scrollTop += inner;
       updateSortMarker(gesture);
