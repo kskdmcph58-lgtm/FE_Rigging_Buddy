@@ -1537,6 +1537,10 @@ dialog.app-dialog.picker-stack-covered::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   dialog.app-dialog:is(.picker-stack-root,.picker-stack-layer)::after { transition: none; }
 }
+dialog.app-dialog.m-picker-leaving::backdrop {
+  opacity: 0;
+  transition: opacity var(--m-picker-exit-duration, var(--motion-base)) ease-out;
+}
 .app-dialog h2 {
   font: 600 18px/1.5 var(--font-ui);
   letter-spacing: 0;

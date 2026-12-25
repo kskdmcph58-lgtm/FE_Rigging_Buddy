@@ -6,12 +6,6 @@
    only, never the backdrop,
    except the class and ride picker steps and the expectation details, where a tap outside acts like Esc
    (features.js closeOnOutsideTap). Button order follows UI_GUIDE: auxiliary far left, exit, primary rightmost. */
-@media (width < 1750px) {
-  dialog.app-dialog.m-picker-leaving::backdrop {
-    opacity: 0;
-    transition: opacity var(--m-picker-exit-duration, var(--motion-base)) ease-out;
-  }
-}
 @media (width <= 600px) {
   .choice-dialog h2 {
     padding: 20px 16px 12px;
