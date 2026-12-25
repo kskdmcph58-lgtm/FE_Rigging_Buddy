@@ -230,9 +230,7 @@
     if (on === sortWanted) return;
     sortWanted = on;
     rememberBoard();
-    // Out of multi-select the list already stands.
-    if (listMode() && on && !morph) swapSortMode(on);
-    else morphJournals(() => swapSortMode(on));
+    morphJournals(() => swapSortMode(on), on && listMode());
   }
   function swapSortMode(on) {
     sortMode = on;
@@ -246,12 +244,18 @@
     window.scrollTo(0, 0);
     schedule();
   }
-  /* 多选 opens the same list (app.js): its columns fold and open the same way. */
+  /* 多选 opens the same list (app.js): its columns fold and open the same way. From 排序 it takes the list over. */
   let swapping = false;
   function foldBoard(swap) {
     if (!media.matches || !onSummary() || swapping) { swap(); return; }
     rememberBoard();
-    morphJournals(swap);
+    sortWanted = false;
+    morphJournals(() => {
+      const sorting = sortMode;
+      sortMode = false;
+      swap();
+      if (sorting) { applyClasses(); refreshNav(); }
+    }, sortMode);
   }
   /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
      once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
@@ -279,13 +283,18 @@
   }
   const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
   let morph = null;
-  function morphJournals(swap) {
+  function morphJournals(change, relist = false) {
+    const list = app.querySelector('.journals'), at = list?.scrollTop;
+    // The list stays where it was scrolled: the browser would shift it while the rows above change.
+    const swap = () => { change(); if (relist && list.isConnected) list.scrollTop = at; };
     morph?.skipTransition();
     if (!motionAllowed()) { swap(); return; }
     const reveal = revealTop();
     if (!document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); playOncePainted(reveal()); return; }
     const lift = CSS.supports('view-transition-class', 'journal-part');
-    const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select' };
+    const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select',
+      // From one list to the other the level moves over for the grip; from the board it comes with the row.
+      ...(relist && { level: '.initial-level' }) };
     const measure = () => {
       const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
       app.querySelectorAll('.journals>.journal').forEach(node => {
@@ -336,7 +345,7 @@
       const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
         top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
-      const [first] = [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
+      const [first] = relist ? [] : [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
       const quick = { duration: 100 };
       document.getAnimations().forEach(({ effect }) => {
         // The checks come once the rows are nearly in place, and go first.
@@ -376,7 +385,7 @@
   // The board and the list for sorting and multi-select swap in place: the new one fades in, from partly visible.
   let shownMode = null;
   function playListMode() {
-    const mode = onSummary() ? listMode() : null, swapped = mode !== null && shownMode !== null && mode !== shownMode;
+    const mode = onSummary() ? sortMode ? 'sort' : listMode() ? 'select' : 'board' : null, swapped = mode !== null && shownMode !== null && mode !== shownMode;
     shownMode = mode;
     if (!swapped || !motionAllowed() || morph) return;
     const checks = [...app.querySelectorAll('.multi-select-mode .journal>.row-select')].filter(node => node.getBoundingClientRect().top < innerHeight);
@@ -387,7 +396,7 @@
   function board() { return onSummary() && !listMode() && app.classList.contains('m-board') ? app.querySelector('.journals') : null; }
   function rememberBoard() {
     const host = board();
-    if (!host) return;
+    if (!host || !boardShown) return;
     boardScroll = host.scrollLeft;
     host.querySelectorAll('.journal').forEach(journal => {
       const rail = journal.querySelector('.records');
@@ -582,7 +591,8 @@
   }
   function onBoardScroll(event) {
     const target = event.target;
-    if (!(target instanceof Element) || !board()) return;
+    // Back from a list, its scrolling to the top still arrives before settleBoard() has placed the board.
+    if (!(target instanceof Element) || !boardShown || !board()) return;
     if (target.matches('.journals')) { boardScroll = target.scrollLeft; savePositions(); return; }
     if (!target.matches('.journal .records')) return;
     // A column still waiting for its forecast cards is too short to hold its real position.
