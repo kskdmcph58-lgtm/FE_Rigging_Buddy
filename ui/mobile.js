@@ -652,7 +652,7 @@
     // title again in the same frame, so the brand does not jump sideways one frame later.
     layoutTitle();
     alignListNames();
-    shadeBoardNames();
+    shadeBoardText();
     settleBoard();
     playStoryMotion();
     // Each step above measures after the writes before it, so one pass is complete: its own class writes must not
@@ -679,10 +679,10 @@
     const value = `${widest}px`;
     if (app.style.getPropertyValue('--m-list-name') !== value) app.style.setProperty('--m-list-name', value);
   }
-  /* A board column's name sits on the portrait's bottom-left. Where the text runs over the drawn figure (the
-     image's opaque pixels, not its transparent margin or the band around it), the figure fades out softly behind
-     that part of the name, like the portrait's own edges; elsewhere nothing changes. Each portrait's leftmost
-     opaque pixel per row is read once from the image. */
+  /* A board column's name sits on the portrait's bottom-left, its initial level and 属性期望 on the bottom-right.
+     Where the text runs over the drawn figure (the image's opaque pixels, not its transparent margin or the band
+     around it), the figure fades out softly behind that part of the text, like the portrait's own edges; elsewhere
+     nothing changes. Each portrait's outermost opaque pixels per row are read once from the image. */
   const figureEdges = new Map();
   function figureEdge(img) {
     const src = img.currentSrc || img.src;
@@ -695,41 +695,49 @@
       const context = canvas.getContext('2d', { willReadFrequently: true });
       context.drawImage(img, 0, 0);
       const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
-      const edges = new Float32Array(height).fill(Infinity);
+      const left = new Float32Array(height).fill(Infinity), right = new Float32Array(height).fill(-Infinity);
       for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 40) { edges[y] = x; break; }
+        for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 40) { left[y] = x; break; }
+        for (let x = width - 1; x >= 0; x--) if (data[(y * width + x) * 4 + 3] > 40) { right[y] = x + 1; break; }
       }
-      figure = { edges, height };
+      figure = { left, right, height };
     } catch { figure = null; }
     figureEdges.set(src, figure);
     return figure;
   }
-  const FADE_VARS = ['--m-fade-x', '--m-fade-y', '--m-fade-rx', '--m-fade-ry'];
-  function shadeBoardNames() {
+  // The fade behind one block of text: an ellipse over its covered part, wider and taller than it so it is gradual;
+  // less so on the trailing side, where the face is close.
+  function textFade(figure, box, text, trailing) {
+    const scale = figure.height / box.height;
+    const top = Math.max(0, Math.floor((text.top - box.top) * scale)), bottom = Math.min(figure.height, Math.ceil((text.bottom - box.top) * scale));
+    let edge = trailing ? -Infinity : Infinity;
+    for (let y = top; y < bottom; y++) edge = trailing ? Math.max(edge, figure.right[y]) : Math.min(edge, figure.left[y]);
+    const end = box.left + edge / scale;
+    if (trailing ? end <= text.left + 2 : end >= text.right - 2) return null;
+    const from = trailing ? text.left : Math.max(text.left, end), to = trailing ? Math.min(text.right, end) : text.right;
+    return [(from + to) / 2 - box.left, (text.top + text.bottom) / 2 - box.top, (to - from) / 2 + (trailing ? 8 : 18), (text.bottom - text.top) / 2 + (trailing ? 6 : 12)].map(v => `${Math.round(v)}px`);
+  }
+  function shadeBoardText() {
     if (!onSummary() || app.matches('.m-sort-mode,.multi-select-mode')) return;
     const range = document.createRange();
+    const textBox = node => { range.selectNodeContents(node); return range.getBoundingClientRect(); };
     app.querySelectorAll('.journals .journal-head').forEach(head => {
-      const name = head.querySelector('h2'), img = head.querySelector('.journal-portrait img');
-      if (!name || !img) return;
+      const name = head.querySelector('h2'), level = head.querySelector('.initial-level'), img = head.querySelector('.journal-portrait img');
+      if (!name || !level || !img) return;
       const figure = figureEdge(img);
-      let fade = null;
+      const fades = { name: null, side: null };
       if (figure) {
         const box = img.getBoundingClientRect();
-        range.selectNodeContents(name);
-        const text = range.getBoundingClientRect();
-        const scale = figure.height / box.height;
-        const top = Math.max(0, Math.floor((text.top - box.top) * scale)), bottom = Math.min(figure.height, Math.ceil((text.bottom - box.top) * scale));
-        let edge = Infinity;
-        for (let y = top; y < bottom; y++) edge = Math.min(edge, figure.edges[y]);
-        const start = box.left + edge / scale;
-        if (start < text.right - 2) {
-          // An ellipse over the covered part of the text, wider and taller than it so the fade is gradual.
-          const from = Math.max(text.left, start), rx = (text.right - from) / 2 + 18, ry = text.height / 2 + 12;
-          fade = [(from + text.right) / 2 - box.left, (text.top + text.bottom) / 2 - box.top, rx, ry].map(v => `${Math.round(v)}px`);
-        }
+        fades.name = textFade(figure, box, textBox(name), false);
+        const side = [level, head.querySelector('.expectation-link:not([aria-hidden])')].filter(Boolean).map(textBox);
+        const edge = (pick, key) => pick(...side.map(text => text[key]));
+        fades.side = textFade(figure, box, { left: edge(Math.min, 'left'), right: edge(Math.max, 'right'), top: edge(Math.min, 'top'), bottom: edge(Math.max, 'bottom') }, true);
       }
-      img.classList.toggle('m-name-fade', !!fade);
-      FADE_VARS.forEach((property, index) => fade ? img.style.setProperty(property, fade[index]) : img.style.removeProperty(property));
+      img.classList.toggle('m-text-fade', !!(fades.name || fades.side));
+      for (const [side, fade] of Object.entries(fades)) ['x', 'y', 'rx', 'ry'].forEach((key, index) => {
+        const property = `--m-${side}-${key}`;
+        if (fade) img.style.setProperty(property, fade[index]); else img.style.removeProperty(property);
+      });
     });
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
@@ -828,7 +836,7 @@
   window.visualViewport?.addEventListener('resize', schedule);
   shortScreen.addEventListener('change', schedule);
   // The title is measured in the UI font; measure again once the custom fonts arrive.
-  document.fonts?.ready.then(() => { layoutTitle(); alignListNames(); shadeBoardNames(); });
+  document.fonts?.ready.then(() => { layoutTitle(); alignListNames(); shadeBoardText(); });
   media.addEventListener('change', () => {
     // Step 3 card markup differs between the shells (summaryClassMarkup and friends).
     if (page === 'summary') renderSummary();
