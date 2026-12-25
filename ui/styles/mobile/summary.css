@@ -1124,11 +1124,12 @@
   .m-stage>#app>.summary-top { position: absolute; margin: 0; }
   .m-stage .m-fold { position: absolute; overflow: hidden; border-radius: var(--m-radius); }
   .m-stage #app .journal { position: absolute !important; min-height: 0; transform-origin: 0 0; }
-  .m-stage #app .journal-portrait img { transform-origin: 0 0; }
-  .m-stage #app .m-no-face :is(.journal-portrait img,.row-select) { visibility: hidden; }
+  .m-stage #app .journal-portrait :is(img,canvas) { transform-origin: 0 0; }
+  .m-stage #app .m-no-face :is(.journal-portrait :is(img,canvas),.row-select) { visibility: hidden; }
   .m-stage #app .m-only-face,.m-stage #app .m-only-face * { visibility: hidden; }
   .m-stage #app .m-only-face,.m-stage #app .m-only-face .journal-portrait { overflow: visible; }
-  .m-stage #app .m-only-face :is(.journal-portrait img,.row-select,.row-select *) { visibility: visible; }
+  .m-stage #app .m-only-face :is(.journal-portrait :is(img,canvas),.row-select,.row-select *) { visibility: visible; }
+  .m-stage #app .records { overflow: hidden; }
   .m-morphing body>#app .journals { opacity: .001; }
   /* iPhone Safari drew the portraits' background brighter while a column was a layer of its own. */
   @supports (-webkit-touch-callout: none) {

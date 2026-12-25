@@ -317,6 +317,9 @@
   }, { capture: true, passive: true }));
   const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
   const FOLD = { duration: 300, easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both' }, FOLD_FIRST = 100;
+  const PORTRAIT = '.journal-portrait :is(img,canvas)';
+  const STILL = ['display', 'position', 'inset', 'z-index', 'grid-area', 'align-self', 'justify-self', 'flex', 'width', 'height', 'margin', 'padding', 'border-radius', 'object-fit', 'object-position',
+    'opacity', 'filter', '-webkit-mask-image', '-webkit-mask-composite', 'mask-image', 'mask-composite'];
   let morph = null;
   function morphJournals(change, toList, relist = false) {
     const list = app.querySelector('.journals'), at = list?.scrollTop;
@@ -347,16 +350,29 @@
     stage.className = 'm-stage';
     stage.inert = true;
     stage.style.height = `${floor}px`;
-    // Copies keep their look from the page's classes, so each state gets its own copy of the page around them.
+    // Copies keep their look from the page's classes, so each state gets its own copy of the page around them, put on
+    // the stage once it is full: every measurement is made before that.
     const scene = () => {
       const page = app.cloneNode(false), host = app.querySelector('.journals').cloneNode(false);
       page.append(host);
-      stage.append(page);
       return host;
     };
+    // iPhone Safari shows a copied picture a frame or two late; one drawn on a canvas is there at once.
+    const still = (img, picture) => {
+      const box = picture.getBoundingClientRect();
+      if (!picture.complete || !picture.naturalWidth || !box.width || box.top > floor || box.left > innerWidth || box.right < 0) return;
+      const canvas = document.createElement('canvas'), style = getComputedStyle(picture);
+      // A portrait's size is given in the page's pixels, whichever file srcset chose.
+      const dense = picture.closest('.journal-portrait') ? devicePixelRatio : 1;
+      canvas.width = picture.naturalWidth * dense; canvas.height = picture.naturalHeight * dense;
+      canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+      canvas.className = img.className;
+      canvas.style.cssText = STILL.map(name => `${name}:${style.getPropertyValue(name)}`).join(';');
+      img.replaceWith(canvas);
+    };
     const copy = (host, box, layer, only = '') => {
-      const node = box.node.cloneNode(true);
-      node.querySelectorAll('img').forEach(img => { img.decoding = 'sync'; });
+      const node = box.node.cloneNode(true), pictures = box.node.querySelectorAll('img');
+      node.querySelectorAll('img').forEach((img, index) => still(img, pictures[index]));
       if (only) { node.classList.add(only); if (only === 'm-only-face') node.querySelector('.records')?.remove(); }
       node.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;z-index:${layer && box.order * 5 + layer}`;
       host.append(node);
@@ -369,10 +385,12 @@
     const folding = toList(), before = measure(), old = scene();
     // The buttons above the list as they were, fading out under the cards.
     const top = app.querySelector('.summary-top');
+    let topped;
     if (top) {
       const box = top.getBoundingClientRect(), node = top.cloneNode(true);
       node.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
       old.before(node);
+      topped = node;
       play(node, { opacity: [1, 0] }, { duration: MOTION.base, easing: 'ease-out', fill: 'both' });
     }
     // Columns are copied while they stand: folding, that is now; opening, after the swap.
@@ -396,6 +414,7 @@
     const copyRows = (host, boxes) => boxes.forEach((box, id) => { if (box.shown) rows.set(id, copy(host, box, 1)); });
     if (!relist) (folding ? copyColumns : copyRows)(old, before);
     else if (app.matches('.multi-select-mode')) before.forEach((box, id) => { if (box.shown) rows.set(id, copy(old, box, 1, 'm-only-face')); });
+    stage.append(old.parentElement);
     document.body.append(stage);
     columns.forEach(({ inner, scrolled }) => { if (scrolled) inner.querySelector('.records').scrollTop = scrolled; });
 
@@ -413,6 +432,7 @@
     cancelAnimationFrame(frame);
     update();
     const after = measure();
+    if (topped?.innerHTML === app.querySelector('.summary-top')?.innerHTML) topped?.remove();
     if (relist) {
       // From one list to the other every row goes the same way: the list moves as one.
       const live = app.querySelector('.journals'), same = [...after].find(([id, box]) => box.shown && before.get(id)?.shown);
@@ -422,7 +442,7 @@
       play(live, { transform: [`translateY(${shift}px)`, 'none'] }, FOLD);
       rows.forEach((row, id) => {
         play(row, { transform: ['none', `translateY(${-shift}px)`] }, FOLD);
-        play(row.querySelector('img'), { opacity: [0, 0] }, FOLD);
+        play(row.querySelector(PORTRAIT), { opacity: [0, 0] }, FOLD);
         checks([row.querySelector(':scope>.row-select')], false);
       });
       const shown = [...after.values()].filter(box => box.shown);
@@ -431,6 +451,7 @@
     } else {
       const host = scene();
       (folding ? copyRows : copyColumns)(host, after);
+      stage.append(host.parentElement);
       columns.forEach(({ inner, scrolled }) => { if (scrolled) inner.querySelector('.records').scrollTop = scrolled; });
       root.classList.add('m-morphing');
       const [columnBoxes, rowBoxes] = folding ? [before, after] : [after, before];
@@ -454,7 +475,7 @@
           way(whole.inner, { transform: [at(0, 0), at(0, cut)] }, id);
           faces.get(id)?.forEach(face => {
             way(face, line ? { transform: [at(0, 0), at(x, y)] } : { transform: [at(0, 0), at(x, y)], opacity: [1, 0] }, id);
-            if (line && row.face) way(face.querySelector('img'), { transform: ['none', fit(column.face, row.face)] }, id);
+            if (line && row.face) way(face.querySelector(PORTRAIT), { transform: ['none', fit(column.face, row.face)] }, id);
           });
         }
         if (!line) return;
@@ -463,10 +484,14 @@
         let shownCheck = line.querySelector(':scope>.row-select');
         if (whole && column.face && row.face) {
           // The row's own portrait lies over the column's: they differ only where the texts fade them.
+          const face = line.cloneNode(true), drawn = line.querySelectorAll('canvas');
+          face.querySelectorAll('canvas').forEach((canvas, index) => canvas.getContext('2d').drawImage(drawn[index], 0, 0));
+          face.style.zIndex = row.order * 5 + 4;
+          face.classList.add('m-only-face');
+          line.after(face);
           line.classList.add('m-no-face');
-          const face = copy(line.parentElement, row, 4, 'm-only-face');
           way(face, { transform: go }, id);
-          way(face.querySelector('img'), { transform: [fit(row.face, column.face), 'none'], opacity: [0, 1] }, id);
+          way(face.querySelector(PORTRAIT), { transform: [fit(row.face, column.face), 'none'], opacity: [0, 1] }, id);
           shownCheck = face.querySelector(':scope>.row-select');
         }
         if ((folding ? app : old.parentElement).matches('.multi-select-mode')) checks([shownCheck], folding, id === first);
