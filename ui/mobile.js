@@ -700,7 +700,7 @@
       clearStoryMotion();
       removeNav();
       ['m-sort-mode', 'm-settings-open', 'm-board', 'm-list-stacked'].forEach(name => app.classList.remove(name));
-      app.style.removeProperty('--m-board-height'); app.style.removeProperty('--m-list-name');
+      app.style.removeProperty('--m-board-height'); app.style.removeProperty('--m-list-level');
       root.classList.remove('m-fit');
       // Out of the shell a card has the desktop's height again; the stand-ins follow (ui/summary.js).
       sizePendingCards();
@@ -735,21 +735,21 @@
     else fitCards([app.classList.contains('m-board'), innerWidth].join());
     watch?.takeRecords();
   }
-  /* The sort and multi-select lists put 初始等级 on the name's line. Every row is its own grid, so the name
-     column takes the widest name's width in all of them, measured, and the levels start at one edge. Where that name
+  /* The sort and multi-select lists put 初始等级 on the name's line. Every row is its own grid, so the level
+     column takes the widest level's width in all of them, measured, and the levels start at one edge. Where that name
      and the widest level do not fit on one line, every row puts the level under the name (.m-list-stacked). */
   function alignListNames() {
     const listed = onSummary() && app.matches('.m-sort-mode,.multi-select-mode');
-    if (!listed) { app.style.removeProperty('--m-list-name'); app.classList.remove('m-list-stacked'); return; }
+    if (!listed) { app.style.removeProperty('--m-list-level'); app.classList.remove('m-list-stacked'); return; }
     // The text's own width: scrollWidth reports the clipped width in WebKit once a name is cut short.
     const range = document.createRange();
     const widestOf = selector => Math.ceil(Math.max(0, ...[...app.querySelectorAll(`.journals .journal-head ${selector}`)].map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().width; })));
-    const widest = widestOf('h2'), head = app.querySelector('.journals .journal-head');
-    // The portrait's 102px and a 12px gap on each side of the name; the sort list adds a gap and its 24px grip.
-    const room = head ? head.clientWidth - 126 - (app.matches('.m-sort-mode') ? 36 : 0) : Infinity;
-    app.classList.toggle('m-list-stacked', widest + widestOf('.initial-level') > room);
+    const widest = widestOf('.initial-level'), head = app.querySelector('.journals .journal-head');
+    // The portrait's 106px and 8px between name and level; the sort list adds its 28px grip column.
+    const room = head ? head.clientWidth - 114 - (app.matches('.m-sort-mode') ? 28 : 0) : Infinity;
+    app.classList.toggle('m-list-stacked', widestOf('h2') + widest > room);
     const value = `${widest}px`;
-    if (app.style.getPropertyValue('--m-list-name') !== value) app.style.setProperty('--m-list-name', value);
+    if (app.style.getPropertyValue('--m-list-level') !== value) app.style.setProperty('--m-list-level', value);
   }
   /* A board column's name sits on the portrait's bottom-left, its initial level and 属性期望 on the bottom-right.
      Where the text runs over the drawn figure (the image's opaque pixels, not its transparent margin or the band

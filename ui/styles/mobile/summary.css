@@ -1205,36 +1205,39 @@
     grid-row: 1;
     grid-column: -2;
     display: grid;
-    /* The strip's left 14px is transparent, so it is pulled in by that much and takes 102px. */
-    /* Name and initial level share one line, centred on the row. The name column is the widest name in the
-       list (--m-list-name, ui/mobile.js), so every 初始等级 starts at the same edge; a name only shrinks if the
-       row cannot fit it beside its level. */
-    grid-template-columns: 102px minmax(0, var(--m-list-name, max-content)) minmax(max-content, 1fr) auto;
+    /* The strip's left 14px is transparent, so it is pulled in by that much and takes 102px, then a 4px gap (the
+       crop's right edge is clear too). */
+    /* Name and initial level share one line, centred on the row: the name leading, the level at the trailing side.
+       The level column is the widest level in the list (--m-list-level, ui/mobile.js), so every 初始等级 starts at
+       the same edge. The reorder handle keeps 4px off it. */
+    grid-template-columns: 106px minmax(0, 1fr) var(--m-list-level, max-content) 28px;
     grid-template-rows: minmax(0, 1fr) 22px minmax(0, 1fr);
     grid-template-areas: "pic . . grip" "pic name level grip" "pic . . grip";
     /* The row's height inside its 1px border; the flexible rows above and below the line never grow with the
        reorder handle, which spans all three. */
     height: 60px;
     align-items: center;
-    gap: 0 12px;
+    gap: 0;
     min-width: 0;
     min-height: 0;
     margin: 0;
     padding: 0;
   }
+  /* The handle's own box is wider than its dots, so the row's trailing padding is smaller. */
+  #app.summary-page.m-sort-mode .journal { padding-right: 8px; }
   /* Multi-select has no reorder handle: no empty column and gap for it at the trailing edge. */
   #app.summary-page.multi-select-mode .journal-head {
-    grid-template-columns: 102px minmax(0, var(--m-list-name, max-content)) minmax(max-content, 1fr);
+    grid-template-columns: 106px minmax(0, 1fr) var(--m-list-level, max-content);
     grid-template-areas: "pic . ." "pic name level" "pic . .";
   }
   /* Too narrow for the longest name beside its level (ui/mobile.js alignListNames): the level goes under the name. */
   #app.summary-page.m-list-stacked:is(.m-sort-mode,.multi-select-mode) .journal-head {
-    grid-template-columns: 102px minmax(0, 1fr) auto;
+    grid-template-columns: 106px minmax(0, 1fr) 28px;
     grid-template-rows: minmax(0, 1fr) 22px 18px minmax(0, 1fr);
     grid-template-areas: "pic . grip" "pic name grip" "pic level grip" "pic . grip";
   }
   #app.summary-page.multi-select-mode.m-list-stacked .journal-head {
-    grid-template-columns: 102px minmax(0, 1fr);
+    grid-template-columns: 106px minmax(0, 1fr);
     grid-template-areas: "pic ." "pic name" "pic level" "pic .";
   }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal-head :is(.journal-portrait,.journal-info) { display: contents; }
@@ -1282,6 +1285,7 @@
   #app.summary-page.m-sort-mode .journal-head .drag-grip {
     cursor: grab;
     grid-area: grip;
+    justify-self: end;
     position: relative;
     display: grid;
     place-items: center;
@@ -1292,5 +1296,5 @@
     touch-action: none;
   }
   #app.summary-page.m-sort-mode .journal-head .drag-grip svg { width: 14px; height: 21px; }
-  #app.summary-page.m-sort-mode .journal-head .drag-grip::before { content: ''; position: absolute; inset: -10px -16px -10px -10px; }
+  #app.summary-page.m-sort-mode .journal-head .drag-grip::before { content: ''; position: absolute; inset: -10px -8px -10px -12px; }
 }
