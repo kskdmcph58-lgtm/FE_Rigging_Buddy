@@ -226,7 +226,6 @@
 
   /* ---------- Step 3: board and list modes ---------- */
   function setSortMode(on) {
-    // The swap itself waits a frame for the browser (morphJournals); a second tap by then counts from here.
     if (on === sortWanted) return;
     sortWanted = on;
     rememberBoard();
@@ -257,12 +256,10 @@
       if (sorting) { applyClasses(); refreshNav(); }
     }, () => !multiSelectMode, sortMode);
   }
-  /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
-     once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
-     screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
+  /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. Copies of the people on
+     the screen, in both states, move over the page by transform and opacity alone. Every person near the screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
      The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble and its check go along.
-     The board's first column on screen folds and opens quicker than the rest.
-     Browsers without view transitions fade instead (playListMode). */
+     The board's first column on screen folds and opens quicker than the rest. */
   // Above the list, what a swap brings in (the count, the buttons, the totals on the way back) comes down into place row by
   // row, done as the rows arrive. Call before the swap; the returned call, after it, holds them at the start.
   const TOP_PARTS = '.summary-top :is(button,.metrics,.selection-count)';
@@ -319,6 +316,7 @@
     if (event.target.closest?.('.journals')) showFar(true);
   }, { capture: true, passive: true }));
   const CHECK_IN = { duration: 160, delay: 140 }, CHECK_SCALE = ['scale(.4)', 'none'];
+  const FOLD = { duration: 300, easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both' }, FOLD_FIRST = 100;
   let morph = null;
   function morphJournals(change, toList, relist = false) {
     const list = app.querySelector('.journals'), at = list?.scrollTop;
@@ -328,105 +326,159 @@
       change();
       if (relist && list.isConnected) list.scrollTop = at;
     };
-    morph?.skipTransition();
+    morph?.finish();
     if (!motionAllowed()) { swap(); setTimeout(showFar, MOTION.base); return; }
     const reveal = revealTop();
-    if (!document.startViewTransition) { swap(); playOncePainted(reveal()); setTimeout(showFar, MOTION.large * 2); return; }
-    const lift = CSS.supports('view-transition-class', 'journal-part');
-    const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select',
-      // From one list to the other the level moves over for the grip; from the board it comes with the row.
-      ...(relist && { level: '.initial-level' }) };
     // Down to the screen's edge, where the board runs on behind Safari's bar.
     const floor = innerHeight + boardBleed();
     const measure = () => {
-      const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
-      app.querySelectorAll('.journals>.journal').forEach(node => {
-        const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
-        // A row half under the bar would be drawn over it.
-        const shown = right > 0 && left < innerWidth && top >= host.top - 1 && top < floor;
-        const parts = {};
-        if (shown && lift) Object.entries(PARTS).forEach(([part, selector]) => {
-          const item = node.querySelector(selector), box = item?.getBoundingClientRect();
-          if (box?.width) parts[part] = { node: item, left: box.left - left, top: box.top - top, width: box.width, height: box.height };
-        });
-        boxes.set(node.dataset.sortId, { node, parts, shown, above: top < host.top - 1, left, top, width, height: Math.min(height, Math.max(0, floor - top) + 40) });
-      });
-      return boxes;
+      const top = app.querySelector('.journals').getBoundingClientRect().top;
+      return new Map([...app.querySelectorAll('.journals>.journal')].map((node, order) => {
+        const box = node.getBoundingClientRect();
+        // A row half under the buttons would be drawn over them.
+        const above = box.top < top - 1, shown = box.right > 0 && box.left < innerWidth && !above && box.top < floor;
+        const face = shown && node.querySelector('.journal-portrait img')?.getBoundingClientRect();
+        return [node.dataset.sortId, { node, order, shown, above, left: box.left, top: box.top, width: box.width, height: box.height,
+          face: face?.width ? { left: face.left - box.left, top: face.top - box.top, width: face.width, height: face.height } : null }];
+      }));
     };
-    const name = (boxes, ids) => ids.forEach(id => {
-      const box = boxes.get(id);
-      if (!box) return;
-      box.node.style.viewTransitionName = `journal-${id}`;
-      Object.entries(box.parts).forEach(([part, item]) => { item.node.style.viewTransitionName = `${part}-${id}`; item.node.style.viewTransitionClass = 'journal-part'; });
-    });
-    // All of them: a transition cut short by another tap leaves its own behind.
-    const unname = () => app.querySelectorAll('[style*="view-transition"]').forEach(node => { node.style.viewTransitionName = node.style.viewTransitionClass = ''; });
-    const shown = boxes => [...boxes].filter(([, box]) => box.shown).map(([id]) => id);
-    const before = measure();
-    let after, arriving = [], moving = shown(before);
-    name(before, moving);
-    // Only what it was is a picture, fading out; what it becomes is the page itself, so its buttons work at once.
+    // Each person's copies lie over those of the people before.
+    const stage = document.createElement('div'), moves = [];
+    stage.className = 'm-stage';
+    stage.inert = true;
+    stage.style.height = `${floor}px`;
+    // Copies keep their look from the page's classes, so each state gets its own copy of the page around them.
+    const scene = () => {
+      const page = app.cloneNode(false), host = app.querySelector('.journals').cloneNode(false);
+      page.append(host);
+      stage.append(page);
+      return host;
+    };
+    const copy = (host, box, layer, only = '') => {
+      const node = box.node.cloneNode(true);
+      node.querySelectorAll('img').forEach(img => { img.decoding = 'sync'; });
+      if (only) { node.classList.add(only); if (only === 'm-only-face') node.querySelector('.records')?.remove(); }
+      node.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;z-index:${layer && box.order * 5 + layer}`;
+      host.append(node);
+      return node;
+    };
+    const play = (node, frames, options) => { if (node) moves.push(node.animate(frames, options)); };
+    const checks = (nodes, entering, quick) => nodes.forEach(node => entering
+      ? play(node, { opacity: [0, 1], transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both' })
+      : play(node, { opacity: [1, 0], transform: [...CHECK_SCALE].reverse() }, { duration: quick ? FOLD_FIRST : MOTION.base, easing: 'ease-in', fill: 'both' }));
+    const folding = toList(), before = measure(), old = scene();
+    // The buttons above the list as they were, fading out under the cards.
     const top = app.querySelector('.summary-top');
-    if (top && lift) { top.style.viewTransitionName = 'list-top'; top.style.viewTransitionClass = 'journal-part'; }
-    root.classList.add('m-morphing');
-    const transition = morph = document.startViewTransition(() => {
-      swap();
-      // The page was left within the frame the browser took to begin.
-      if (!onSummary()) { transition.skipTransition(); return; }
-      cancelAnimationFrame(frame);
-      update();
-      unname();
-      after = measure();
-      name(after, shown(after));
-      moving = [...new Set([...moving, ...shown(after)])];
-      arriving = reveal();
+    if (top) {
+      const box = top.getBoundingClientRect(), node = top.cloneNode(true);
+      node.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+      old.before(node);
+      play(node, { opacity: [1, 0] }, { duration: MOTION.base, easing: 'ease-out', fill: 'both' });
+    }
+    // Columns are copied while they stand: folding, that is now; opening, after the swap.
+    const columns = new Map(), rows = new Map(), faces = new Map();
+    const copyColumns = (host, boxes) => boxes.forEach((box, id) => {
+      if (!box.shown) return;
+      const clip = document.createElement('div'), height = Math.min(box.height, floor - box.top + 40);
+      clip.className = 'm-fold';
+      clip.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${height}px;z-index:${box.order * 5 + 2}`;
+      host.append(clip);
+      const tall = [...box.node.querySelectorAll(':scope>:is(.journal-head,.journal-actions)')].map(node => `${node.offsetHeight}px`).join(' ');
+      const inner = copy(clip, { ...box, left: 0, top: 0 }, 0), scrolled = box.node.querySelector('.records')?.scrollTop;
+      inner.style.gridTemplateRows = `${tall} minmax(0,1fr) auto`;
+      columns.set(id, { clip, inner, height, scrolled });
+      if (!box.face) return;
+      inner.classList.add('m-no-face');
+      const face = copy(host, box, 3, 'm-only-face');
+      face.style.gridTemplateRows = inner.style.gridTemplateRows;
+      faces.set(id, [face]);
     });
-    transition.ready.then(() => {
-      if (relist || !after) arriving.forEach(animation => animation.play());
-      if (!after) return;
-      // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
-      // One scrolled up out of the list fades where it stands: from up there it would cross the nav bar.
-      const near = (box, other) => box.shown ? box : box.above ? other : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
-        top: Math.max(-other.height, Math.min(box.top, floor + 8)), width: other.width, height: other.height };
-      const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
-      const [first] = relist ? [] : [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
-      const quick = { duration: 100 };
-      const pictures = document.getAnimations().filter(({ effect }) => effect.pseudoElement?.startsWith('::view-transition'));
-      pictures.forEach(({ effect }) => {
-        // The checks come once the rows are nearly in place, and go first.
-        if (effect.pseudoElement?.startsWith('::view-transition-new(check-')) effect.updateTiming(CHECK_IN);
-        else if (['journal', ...Object.keys(PARTS)].some(group => effect.pseudoElement?.endsWith(`(${group}-${first})`))) effect.updateTiming(quick);
-      });
-      const play = (frames, options) => pictures.push(root.animate(frames, options));
-      moving.forEach(id => {
-        if (!before.has(id) || !after.has(id)) return;
-        const was = before.get(id), is = after.get(id), from = near(was, is), to = near(is, was);
-        const move = (group, start, end) => play([{ ...state(start), opacity: was.above ? 0 : 1 }, { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? quick : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
-        const on = (box, item) => ({ ...item, left: box.left + item.left, top: box.top + item.top });
-        move('journal', from, to);
-        Object.keys(PARTS).forEach(part => {
-          const start = was.parts[part] || is.parts[part], end = is.parts[part] || was.parts[part];
-          if (start) move(part, on(from, start), on(to, end));
-        });
-        if (is.parts.check) play({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
-        else if (was.parts.check) play({ transform: [...CHECK_SCALE].reverse() }, { duration: id === first ? quick.duration : MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
-      });
-      // Past a long first paint the clock would already be well along: the first frame is held until it shows.
-      if (relist) return;
-      pictures.forEach(animation => { animation.pause(); animation.currentTime = 0; });
-      requestAnimationFrame(() => requestAnimationFrame(() => [...pictures, ...arriving].forEach(animation => animation.play())));
-    }, () => arriving.forEach(animation => animation.play()));
-    const settle = () => {
-      if (morph !== transition) return;
+    const copyRows = (host, boxes) => boxes.forEach((box, id) => { if (box.shown) rows.set(id, copy(host, box, 1)); });
+    if (!relist) (folding ? copyColumns : copyRows)(old, before);
+    else if (app.matches('.multi-select-mode')) before.forEach((box, id) => { if (box.shown) rows.set(id, copy(old, box, 1, 'm-only-face')); });
+    document.body.append(stage);
+    columns.forEach(({ inner, scrolled }) => { if (scrolled) inner.querySelector('.records').scrollTop = scrolled; });
+
+    const current = morph = { finish() {
+      if (morph !== current) return;
       morph = null;
+      moves.forEach(animation => animation.cancel());
+      stage.remove();
       root.classList.remove('m-morphing');
-      unname();
-      // Safari draws a transition no further than the window: the strip behind its bar comes back with a fade.
-      if (boardBleed() && onSummary()) uncoverBleed();
+      if (relist) ['height', 'padding-bottom'].forEach(name => app.querySelector('.journals')?.style.removeProperty(name));
       showFar();
-    };
-    transition.finished.then(settle, settle);
+    } };
+    swap();
+    if (!onSummary()) { current.finish(); return; }
+    cancelAnimationFrame(frame);
+    update();
+    const after = measure();
+    if (relist) {
+      // From one list to the other every row goes the same way: the list moves as one.
+      const live = app.querySelector('.journals'), same = [...after].find(([id, box]) => box.shown && before.get(id)?.shown);
+      const shift = same ? before.get(same[0]).top - same[1].top : 0;
+      // Starting higher, it is that much longer meanwhile, or the page would show below it.
+      if (shift < 0) { live.style.height = `${live.offsetHeight - shift}px`; live.style.paddingBottom = `${parseFloat(getComputedStyle(live).paddingBottom) - shift}px`; }
+      play(live, { transform: [`translateY(${shift}px)`, 'none'] }, FOLD);
+      rows.forEach((row, id) => {
+        play(row, { transform: ['none', `translateY(${-shift}px)`] }, FOLD);
+        play(row.querySelector('img'), { opacity: [0, 0] }, FOLD);
+        checks([row.querySelector(':scope>.row-select')], false);
+      });
+      const shown = [...after.values()].filter(box => box.shown);
+      if (app.matches('.multi-select-mode')) checks(shown.map(box => box.node.querySelector(':scope>.row-select')), true);
+      else shown.forEach(box => play(box.node.querySelector('.drag-grip'), { opacity: [0, 1] }, { duration: MOTION.large, easing: 'ease-out', fill: 'backwards' }));
+    } else {
+      const host = scene();
+      (folding ? copyRows : copyColumns)(host, after);
+      columns.forEach(({ inner, scrolled }) => { if (scrolled) inner.querySelector('.records').scrollTop = scrolled; });
+      root.classList.add('m-morphing');
+      const [columnBoxes, rowBoxes] = folding ? [before, after] : [after, before];
+      const [first] = [...columnBoxes].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
+      // Each is written from the column to the row, and runs backwards when the board opens.
+      const way = (node, frames, id) => play(node, frames, { ...FOLD, ...(id === first && { duration: FOLD_FIRST }), direction: folding ? 'normal' : 'reverse',
+        easing: folding ? FOLD.easing : 'cubic-bezier(.9,0,.6,1)' });
+      const at = (x, y) => `translate(${x}px,${y}px)`;
+      const fit = (from, to) => `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${to.width / from.width},${to.height / from.height})`;
+      new Set([...columns.keys(), ...rows.keys()]).forEach(id => {
+        const column = columnBoxes.get(id), row = rowBoxes.get(id);
+        if (!column || !row) return;
+        const whole = columns.get(id), line = rows.get(id);
+        // Past the edge a column waits one gap away, whichever number it is.
+        const near = (box, width, height) => ({ left: Math.max(-width - 8, Math.min(box.left, innerWidth + 8)), top: Math.max(-height, Math.min(box.top, floor + 8)) });
+        const spot = near(column, row.width, row.height), place = near(row, column.width, row.height);
+        if (whole) {
+          // The frame moves up over cards that stay: its lower edge folds the column away without a new layout.
+          const cut = row.above ? 0 : whole.height - row.height, x = row.above ? 0 : place.left - column.left, y = row.above ? 0 : place.top - column.top;
+          way(whole.clip, [{ transform: at(0, 0), opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0, offset: .85 }, { transform: at(x, y - cut), opacity: 0 }], id);
+          way(whole.inner, { transform: [at(0, 0), at(0, cut)] }, id);
+          faces.get(id)?.forEach(face => {
+            way(face, line ? { transform: [at(0, 0), at(x, y)] } : { transform: [at(0, 0), at(x, y)], opacity: [1, 0] }, id);
+            if (line && row.face) way(face.querySelector('img'), { transform: ['none', fit(column.face, row.face)] }, id);
+          });
+        }
+        if (!line) return;
+        const go = [at(spot.left - row.left, spot.top - row.top), 'none'];
+        way(line, whole ? [{ transform: go[0], opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }] : { transform: go }, id);
+        let shownCheck = line.querySelector(':scope>.row-select');
+        if (whole && column.face && row.face) {
+          // The row's own portrait lies over the column's: they differ only where the texts fade them.
+          line.classList.add('m-no-face');
+          const face = copy(line.parentElement, row, 4, 'm-only-face');
+          way(face, { transform: go }, id);
+          way(face.querySelector('img'), { transform: [fit(row.face, column.face), 'none'], opacity: [0, 1] }, id);
+          shownCheck = face.querySelector(':scope>.row-select');
+        }
+        if ((folding ? app : old.parentElement).matches('.multi-select-mode')) checks([shownCheck], folding, id === first);
+      });
+    }
+    moves.push(...reveal());
+    // The first frame is held until it shows: the copies are drawn in it.
+    playOncePainted(moves);
+    Promise.all(moves.map(animation => animation.finished)).then(current.finish, () => {});
   }
+  ['touchstart', 'wheel', 'keydown'].forEach(name => app.addEventListener(name, event => { if (event.target.closest?.('.journals')) morph?.finish(); }, { capture: true, passive: true }));
+  window.addEventListener('resize', () => morph?.finish());
   function applyClasses() {
     const active = media.matches && onSummary();
     app.classList.toggle('m-sort-mode', active && sortMode);
@@ -905,7 +957,7 @@
       fitCards();
       return;
     }
-    if (!onSummary()) { sortMode = sortWanted = false; settingsOpen = false; }
+    if (!onSummary()) { morph?.finish(); sortMode = sortWanted = false; settingsOpen = false; }
     applyClasses();
     refreshNav();
     layoutBoard();

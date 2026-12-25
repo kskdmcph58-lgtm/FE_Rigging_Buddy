@@ -1107,28 +1107,33 @@
   #app.summary-page.m-board .record-chip.upgraded>.queue-exam { position: relative; z-index: 1; color: #82765c; }
 
   /* ---------- Step 3: columns folding into rows (ui/mobile.js morphJournals) ---------- */
-  /* Only the people move. The rest of the page is no picture: it changes at once and its buttons work meanwhile. */
-  .m-morphing { view-transition-name: none; }
-  .m-morphing::view-transition { pointer-events: none; }
-  /* A panel of its own: the pictures inside keep their size and are cut, and nothing below shows through as they fade. */
-  .m-morphing::view-transition-group(*) { overflow: clip; border-radius: var(--m-radius); background: linear-gradient(135deg, var(--surface-dialog), #18292b); }
-  .m-morphing::view-transition-old(*),.m-morphing::view-transition-new(*) {
-    width: 100%;
-    height: 100%;
-    object-fit: none;
-    object-position: 0 0;
-    animation-duration: var(--motion-base);
+  /* The copies that move, over the page and under the nav bar; the real list waits unseen, its buttons at work. */
+  .m-stage { position: absolute; z-index: 28; top: 0; left: 0; width: 100%; overflow: hidden; pointer-events: none; }
+  .m-stage>#app,.m-stage .journals {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
   }
-  /* The portrait, its bubble and its check, lifted out: scaled whole, nothing behind them. */
-  .m-morphing::view-transition-group(*.journal-part) { overflow: visible; border-radius: 0; background: none; }
-  /* The buttons above the list as they were, fading out under the cards. */
-  .m-morphing::view-transition-group(list-top) { z-index: -1; }
-  /* iPhone Safari moved the records and left the portraits' background brighter when a column became a layer of its own
-     only for the transition. */
+  .m-stage>#app>.summary-top { position: absolute; margin: 0; }
+  .m-stage .m-fold { position: absolute; overflow: hidden; border-radius: var(--m-radius); }
+  .m-stage #app .journal { position: absolute !important; min-height: 0; transform-origin: 0 0; }
+  .m-stage #app .journal-portrait img { transform-origin: 0 0; }
+  .m-stage #app .m-no-face :is(.journal-portrait img,.row-select) { visibility: hidden; }
+  .m-stage #app .m-only-face,.m-stage #app .m-only-face * { visibility: hidden; }
+  .m-stage #app .m-only-face,.m-stage #app .m-only-face .journal-portrait { overflow: visible; }
+  .m-stage #app .m-only-face :is(.journal-portrait img,.row-select,.row-select *) { visibility: visible; }
+  .m-morphing body>#app .journals { opacity: .001; }
+  /* iPhone Safari drew the portraits' background brighter while a column was a layer of its own. */
   @supports (-webkit-touch-callout: none) {
     #app:is(.m-board,.m-sort-mode,.multi-select-mode) .journal { isolation: isolate; }
   }
-  .m-morphing::view-transition-old(*.journal-part),.m-morphing::view-transition-new(*.journal-part) { object-fit: fill; }
 
   /* ---------- Step 3: list view for sorting and multi-select ---------- */
   /* The list scrolls inside the same screen-fitted area as the board; the page stays put. */
