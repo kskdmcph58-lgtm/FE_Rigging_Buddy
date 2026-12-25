@@ -908,17 +908,21 @@ function updateSortMarker(gesture) {
 /* The 排序 list in the mobile shell scrolls inside the locked page; everywhere else the window scrolls. */
 function sortList() { return app.classList.contains('m-sort-mode') ? app.querySelector('.journals') : null; }
 function startSortScroll(gesture) {
-  let last = 0;
+  // 480px a second at any refresh rate, in whole pixels; what is left over goes to the next frame.
+  let last = performance.now(), owed = 0;
   const frame = now => {
     if (touchSort !== gesture && mouseSort !== gesture) return;
-    if (now - last > 16) {
+    owed += Math.max(0, Math.min(now - last, 50)) * .48;
+    last = now;
+    const step = Math.floor(owed);
+    if (step) {
+      owed -= step;
       const list = sortList(), box = list?.getBoundingClientRect();
-      const nearEdge = (top, bottom) => gesture.y < top ? -8 : gesture.y > bottom ? 8 : 0;
+      const nearEdge = (top, bottom) => gesture.y < top ? -step : gesture.y > bottom ? step : 0;
       const page = nearEdge(60, window.innerHeight - 60), inner = list ? nearEdge(box.top + 48, box.bottom - 48) : 0;
       if (page && !gesture.scrollFinger) window.scrollBy(0, page);
       if (inner && !gesture.scrollFinger) list.scrollTop += inner;
       updateSortMarker(gesture);
-      last = now;
     }
     gesture.frame = requestAnimationFrame(frame);
   };
