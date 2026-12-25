@@ -295,18 +295,20 @@
     const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select',
       // From one list to the other the level moves over for the grip; from the board it comes with the row.
       ...(relist && { level: '.initial-level' }) };
+    // Down to the screen's edge, where the board runs on behind Safari's bar.
+    const floor = innerHeight + boardBleed();
     const measure = () => {
       const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
       app.querySelectorAll('.journals>.journal').forEach(node => {
         const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
         // A row half under the bar would be drawn over it.
-        const shown = right > 0 && left < innerWidth && top >= host.top - 1 && top < innerHeight;
+        const shown = right > 0 && left < innerWidth && top >= host.top - 1 && top < floor;
         const parts = {};
         if (shown && lift) Object.entries(PARTS).forEach(([part, selector]) => {
           const item = node.querySelector(selector), box = item?.getBoundingClientRect();
           if (box?.width) parts[part] = { node: item, left: box.left - left, top: box.top - top, width: box.width, height: box.height };
         });
-        boxes.set(node.dataset.sortId, { node, parts, shown, left, top, width, height: Math.min(height, Math.max(0, innerHeight - top) + 40) });
+        boxes.set(node.dataset.sortId, { node, parts, shown, left, top, width, height: Math.min(height, Math.max(0, floor - top) + 40) });
       });
       return boxes;
     };
@@ -343,7 +345,7 @@
       if (!after) return;
       // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
       const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
-        top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
+        top: Math.max(-other.height, Math.min(box.top, floor + 8)), width: other.width, height: other.height };
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
       const [first] = relist ? [] : [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
       const quick = { duration: 100 };
