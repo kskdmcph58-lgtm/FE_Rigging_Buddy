@@ -640,7 +640,7 @@
     if (!media.matches) {
       clearStoryMotion();
       removeNav();
-      ['m-sort-mode', 'm-settings-open', 'm-board'].forEach(name => app.classList.remove(name));
+      ['m-sort-mode', 'm-settings-open', 'm-board', 'm-list-stacked'].forEach(name => app.classList.remove(name));
       app.style.removeProperty('--m-board-height'); app.style.removeProperty('--m-list-name');
       root.classList.remove('m-fit');
       // Out of the shell a card has the desktop's height again; the stand-ins follow (ui/summary.js).
@@ -677,13 +677,18 @@
     watch?.takeRecords();
   }
   /* The sort and multi-select lists put 初始等级 on the name's line. Every row is its own grid, so the name
-     column takes the widest name's width in all of them, measured, and the levels start at one edge. */
+     column takes the widest name's width in all of them, measured, and the levels start at one edge. Where that name
+     and the widest level do not fit on one line, every row puts the level under the name (.m-list-stacked). */
   function alignListNames() {
     const listed = onSummary() && app.matches('.m-sort-mode,.multi-select-mode');
-    if (!listed) { app.style.removeProperty('--m-list-name'); return; }
+    if (!listed) { app.style.removeProperty('--m-list-name'); app.classList.remove('m-list-stacked'); return; }
     // The text's own width: scrollWidth reports the clipped width in WebKit once a name is cut short.
     const range = document.createRange();
-    const widest = Math.ceil(Math.max(0, ...[...app.querySelectorAll('.journals .journal-head h2')].map(name => { range.selectNodeContents(name); return range.getBoundingClientRect().width; })));
+    const widestOf = selector => Math.ceil(Math.max(0, ...[...app.querySelectorAll(`.journals .journal-head ${selector}`)].map(node => { range.selectNodeContents(node); return range.getBoundingClientRect().width; })));
+    const widest = widestOf('h2'), head = app.querySelector('.journals .journal-head');
+    // The portrait's 102px and a 12px gap on each side of the name; the sort list adds a gap and its 24px grip.
+    const room = head ? head.clientWidth - 126 - (app.matches('.m-sort-mode') ? 36 : 0) : Infinity;
+    app.classList.toggle('m-list-stacked', widest + widestOf('.initial-level') > room);
     const value = `${widest}px`;
     if (app.style.getPropertyValue('--m-list-name') !== value) app.style.setProperty('--m-list-name', value);
   }
