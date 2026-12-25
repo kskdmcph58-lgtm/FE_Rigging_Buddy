@@ -239,7 +239,7 @@
   /* The board runs on behind iPhone Safari's bar (mobile.js BOARD_BLEED), which a fast swipe could pull into view:
      nothing outside the columns and lists takes an up or down swipe. Under a dialog or the keyboard the page
      ends at the window again, so there is nothing to pull there either. */
-  html.m-bleed, html.m-bleed body { touch-action: pan-x pinch-zoom; }
+  html.m-bleed, html.m-bleed body { touch-action: pan-x pinch-zoom; scrollbar-width: none; }
   html.m-bleed:is(.m-typing,:has(dialog[open])) body { height: 100dvh; }
   /* A page that does not scroll keeps no scrollbar gutter: on a desktop browser the reserved space showed as
      an empty strip down the right edge (phones overlay their scrollbar, so it never showed there). */
