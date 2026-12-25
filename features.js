@@ -17,8 +17,43 @@ function slideSegment(segment, toSecond) {
 }
 // The dialog's result is already delivered; it stays only for its CSS fade and ignores input.
 function retireDialog(dialog) {
-  if (motionAllowed()) setTimeout(() => dialog.remove(), MOTION.fast + 40);
+  if (dialog.fading) dialog.fading.then(() => dialog.remove());
+  else if (motionAllowed()) setTimeout(() => dialog.remove(), MOTION.fast + 40);
   else dialog.remove();
+}
+/* WebKit has no `overlay` property, so a closed dialog leaves the top layer at once: its dimming is gone before the
+   fade, and a step under another dialog drops behind it. There it goes back up as an inert popover until it is removed.
+   Closing by form or Esc never reaches close(), so both are sent through it. */
+if (!CSS.supports('overlay', 'auto') && HTMLElement.prototype.showPopover) {
+  const { close } = HTMLDialogElement.prototype;
+  HTMLDialogElement.prototype.close = function (...args) {
+    const fades = this.open && this.matches('.app-dialog:not(.m-picker-leaving,.m-sheet-leaving)') && motionAllowed();
+    const display = fades && getComputedStyle(this).display;
+    close.apply(this, args);
+    if (!fades || !this.isConnected) return;
+    this.inert = true;
+    this.style.display = display;
+    this.popover = 'manual';
+    this.showPopover();
+    const fade = pseudoElement => this.animate({ opacity: [1, 0] }, { duration: MOTION.fast, fill: 'forwards', pseudoElement });
+    const over = () => { if (this.matches(':popover-open')) this.hidePopover(); };
+    this.fading = Promise.all(playOncePainted([fade(null), fade('::backdrop')]).map(animation => animation.finished)).then(over, over);
+  };
+  document.addEventListener('submit', event => {
+    const dialog = event.target.closest('dialog'), { submitter } = event;
+    if (event.defaultPrevented || !dialog || (submitter?.getAttribute('formmethod') || event.target.getAttribute('method')) !== 'dialog') return;
+    event.preventDefault();
+    if (submitter?.hasAttribute('value')) dialog.close(submitter.value); else dialog.close();
+  });
+  // Added on the way down, so it runs after the dialog's own cancel handlers.
+  document.addEventListener('cancel', event => {
+    if (!event.target.matches('dialog')) return;
+    event.target.addEventListener('cancel', () => {
+      if (event.defaultPrevented || !event.cancelable) return;
+      event.preventDefault();
+      event.target.close();
+    }, { once: true });
+  }, true);
 }
 /* WebKit dates a dialog's CSS entrance from the last frame before the opening task, so a tap that spends longer
    than the entrance building its dialog (其他选择 on a phone) shows it already in place. When an entrance starts
