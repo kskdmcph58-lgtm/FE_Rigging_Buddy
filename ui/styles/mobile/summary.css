@@ -1134,7 +1134,6 @@
     border-radius: var(--m-radius);
     overflow: visible;
   }
-  #app.summary-page.multi-select-mode .journal { grid-template-columns: 44px minmax(0, 1fr); column-gap: 4px; padding-left: 4px; }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal :is(.records,.journal-actions) { display: none; }
   #app.summary-page.multi-select-mode .journal.row-selected {
     box-shadow: inset 0 0 0 1.5px var(--gold);
@@ -1142,13 +1141,16 @@
   }
   /* The checkbox is centred on the row; the inline top that styles a desktop row has no effect here. */
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal>.row-select { display: none; }
-  /* A 20px box inside a 44px target, the same check as step 2's rows. */
+  /* A 20px box inside a 44px target, the same check as step 2's rows, laid over the portrait's left side so the
+     row stands where it does in the sort list. */
   #app.summary-page.multi-select-mode .journal>.row-select {
     position: relative;
+    z-index: 1;
     display: block;
     grid-column: 1;
     grid-row: 1;
     align-self: center;
+    justify-self: start;
     /* refreshRowSelection() writes an inline top for the desktop row; it must not move this one. */
     left: auto !important;
     top: auto !important;
@@ -1156,7 +1158,8 @@
     width: 44px;
     height: 44px;
     min-height: 44px;
-    margin: 0;
+    /* Out over the row's own 16px padding, to its leading edge. */
+    margin: 0 0 0 -16px;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -1167,7 +1170,7 @@
     content: '';
     box-sizing: border-box;
     position: absolute;
-    inset: 12px;
+    inset: 12px 16px 12px 8px;
     border: 1px solid var(--muted);
     border-radius: 5px;
     background: var(--surface-field);
@@ -1175,7 +1178,7 @@
   #app.summary-page.multi-select-mode .journal>.row-select[aria-pressed="true"]::before { border-color: var(--gold); background: var(--gold); }
   #app.summary-page.multi-select-mode .journal>.row-select svg {
     position: absolute;
-    left: 13px;
+    left: 9px;
     top: 13px;
     width: 18px;
     height: 18px;
@@ -1227,6 +1230,11 @@
     margin: 0 0 0 -14px;
     border-radius: 0;
     object-fit: cover;
+  }
+  /* The figure fades out behind the checkbox, as it does behind the names on the board (img.m-text-fade). */
+  #app.summary-page.multi-select-mode .journal-head .journal-portrait img {
+    -webkit-mask-image: radial-gradient(30px 30px at 15px 50%, rgb(0 0 0 / .12), rgb(0 0 0 / .45) 45%, #000 100%);
+    mask-image: radial-gradient(30px 30px at 15px 50%, rgb(0 0 0 / .12), rgb(0 0 0 / .45) 45%, #000 100%);
   }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal-head h2 {
     grid-area: name;
