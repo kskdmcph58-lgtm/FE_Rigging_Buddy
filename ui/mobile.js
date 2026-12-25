@@ -228,6 +228,11 @@
   function setSortMode(on) {
     if (on === sortMode) return;
     rememberBoard();
+    // Out of multi-select the list already stands.
+    if (listMode() && on) swapSortMode(on);
+    else morphJournals(() => swapSortMode(on));
+  }
+  function swapSortMode(on) {
     sortMode = on;
     if (on && typeof multiSelectMode !== 'undefined' && multiSelectMode) {
       // Sorting and multi-select share the list view; leaving one keeps the other's selection rules.
@@ -237,6 +242,56 @@
     refreshNav();
     window.scrollTo(0, 0);
     schedule();
+  }
+  /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
+     once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
+     screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
+     Browsers without view transitions fade instead (playListMode). */
+  let morph = null;
+  function morphJournals(swap) {
+    morph?.skipTransition();
+    if (!motionAllowed() || !document.startViewTransition) { swap(); return; }
+    const measure = () => {
+      const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
+      app.querySelectorAll('.journals>.journal').forEach(node => {
+        const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
+        // A row half under the bar would be drawn over it.
+        const shown = right > 0 && left < innerWidth && top >= host.top - 1 && top < innerHeight;
+        boxes.set(node.dataset.sortId, { node, shown, left, top, width, height: Math.min(height, Math.max(0, innerHeight - top) + 40) });
+      });
+      return boxes;
+    };
+    const name = (boxes, ids) => ids.forEach(id => { if (boxes.has(id)) boxes.get(id).node.style.viewTransitionName = `journal-${id}`; });
+    const shown = boxes => [...boxes].filter(([, box]) => box.shown).map(([id]) => id);
+    const before = measure();
+    let after, moving = shown(before);
+    name(before, moving);
+    root.classList.add('m-morphing');
+    const transition = morph = document.startViewTransition(() => {
+      swap();
+      cancelAnimationFrame(frame);
+      update();
+      before.forEach(box => { box.node.style.viewTransitionName = ''; });
+      after = measure();
+      name(after, shown(after));
+      moving = [...new Set([...moving, ...shown(after)])];
+    });
+    transition.ready.then(() => {
+      // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
+      const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
+        top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
+      const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
+      moving.forEach(id => {
+        if (!before.has(id) || !after.has(id)) return;
+        root.animate([state(near(before.get(id), after.get(id))), { ...state(near(after.get(id), before.get(id))), opacity: after.get(id).shown ? 1 : 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(journal-${id})` });
+      });
+    }, () => {});
+    transition.finished.then(() => {
+      if (morph !== transition) return;
+      morph = null;
+      root.classList.remove('m-morphing');
+      app.querySelectorAll('.journals>.journal').forEach(node => { node.style.viewTransitionName = ''; });
+    });
   }
   function applyClasses() {
     const active = media.matches && onSummary();
@@ -251,7 +306,7 @@
   function playListMode() {
     const mode = onSummary() ? listMode() : null, swapped = mode !== null && shownMode !== null && mode !== shownMode;
     shownMode = mode;
-    if (swapped && motionAllowed()) playOncePainted([app.querySelector('.journals').animate({ opacity: [.4, 1] }, { id: 'list-mode', duration: MOTION.base, easing: 'ease-out' })]);
+    if (swapped && motionAllowed() && !morph) playOncePainted([app.querySelector('.journals').animate({ opacity: [.4, 1] }, { id: 'list-mode', duration: MOTION.base, easing: 'ease-out' })]);
   }
   function board() { return onSummary() && app.classList.contains('m-board') ? app.querySelector('.journals') : null; }
   function rememberBoard() {
@@ -382,7 +437,7 @@
       if (!folds(rail)) return;
       scrollColumn(rail, restingTop(rail));
     });
-    if (knownBoard !== host) {
+    if (fresh || knownBoard !== host) {
       knownBoard = host;
       if (boardScroll) host.scrollLeft = boardScroll;
     }

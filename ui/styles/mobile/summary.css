@@ -1081,6 +1081,22 @@
   #app.summary-page.m-board .upgrade-overlay { background: rgba(73,62,43,.88); }
   #app.summary-page.m-board .record-chip.upgraded>.queue-exam { position: relative; z-index: 1; color: #82765c; }
 
+  /* ---------- Step 3: columns folding into rows (ui/mobile.js morphJournals) ---------- */
+  .m-morphing::view-transition { pointer-events: none; }
+  /* The rest of the page changes at once; only the people move. */
+  .m-morphing::view-transition-old(root) { display: none; }
+  .m-morphing::view-transition-new(root) { animation: none; }
+  /* A panel of its own: the pictures inside keep their size and are cut, and nothing below shows through as they fade. */
+  .m-morphing::view-transition-group(*) { overflow: clip; border-radius: var(--m-radius); background: linear-gradient(135deg, var(--surface-dialog), #18292b); }
+  .m-morphing::view-transition-group(root) { border-radius: 0; background: none; }
+  .m-morphing::view-transition-old(*),.m-morphing::view-transition-new(*) {
+    width: 100%;
+    height: 100%;
+    object-fit: none;
+    object-position: 0 0;
+    animation-duration: var(--motion-base);
+  }
+
   /* ---------- Step 3: list view for sorting and multi-select ---------- */
   /* The list scrolls inside the same screen-fitted area as the board; the page stays put. */
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journals {
