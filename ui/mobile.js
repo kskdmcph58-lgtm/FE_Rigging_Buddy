@@ -248,23 +248,38 @@
   /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
      once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
      screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
+     The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble goes along.
+     The board's first column on screen folds quicker than the rest, and opens last on the way back.
      Browsers without view transitions fade instead (playListMode); so does Safari on iOS, which shifts the cards as one
      starts and leaves the portraits' background brighter after it. */
   let morph = null;
   function morphJournals(swap) {
     morph?.skipTransition();
     if (!motionAllowed() || !document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); return; }
+    const lift = CSS.supports('view-transition-class', 'journal-part');
+    const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)' };
     const measure = () => {
       const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
       app.querySelectorAll('.journals>.journal').forEach(node => {
         const { left, top, right, bottom, width, height } = node.getBoundingClientRect();
         // A row half under the bar would be drawn over it.
         const shown = right > 0 && left < innerWidth && top >= host.top - 1 && top < innerHeight;
-        boxes.set(node.dataset.sortId, { node, shown, left, top, width, height: Math.min(height, Math.max(0, innerHeight - top) + 40) });
+        const parts = {};
+        if (shown && lift) Object.entries(PARTS).forEach(([part, selector]) => {
+          const item = node.querySelector(selector), box = item?.getBoundingClientRect();
+          if (box?.width) parts[part] = { node: item, left: box.left - left, top: box.top - top, width: box.width, height: box.height };
+        });
+        boxes.set(node.dataset.sortId, { node, parts, shown, left, top, width, height: Math.min(height, Math.max(0, innerHeight - top) + 40) });
       });
       return boxes;
     };
-    const name = (boxes, ids) => ids.forEach(id => { if (boxes.has(id)) boxes.get(id).node.style.viewTransitionName = `journal-${id}`; });
+    const name = (boxes, ids) => ids.forEach(id => {
+      const box = boxes.get(id);
+      if (!box) return;
+      box.node.style.viewTransitionName = `journal-${id}`;
+      Object.entries(box.parts).forEach(([part, item]) => { item.node.style.viewTransitionName = `${part}-${id}`; item.node.style.viewTransitionClass = 'journal-part'; });
+    });
+    const unname = box => [box.node, ...Object.values(box.parts).map(item => item.node)].forEach(node => { node.style.viewTransitionName = node.style.viewTransitionClass = ''; });
     const shown = boxes => [...boxes].filter(([, box]) => box.shown).map(([id]) => id);
     const before = measure();
     let after, moving = shown(before);
@@ -276,7 +291,7 @@
       if (!onSummary()) { transition.skipTransition(); return; }
       cancelAnimationFrame(frame);
       update();
-      before.forEach(box => { box.node.style.viewTransitionName = ''; });
+      before.forEach(unname);
       after = measure();
       name(after, shown(after));
       moving = [...new Set([...moving, ...shown(after)])];
@@ -287,16 +302,28 @@
       const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
         top: Math.max(-other.height, Math.min(box.top, innerHeight + 8)), width: other.width, height: other.height };
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
+      const [first] = [...(sortMode ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
+      const late = sortMode ? 0 : 100;
+      if (late) document.getAnimations().forEach(({ effect }) => {
+        if ([`(journal-${first})`, `(face-${first})`, `(tip-${first})`].some(group => effect.pseudoElement?.endsWith(group))) effect.updateTiming({ delay: late });
+      });
       moving.forEach(id => {
         if (!before.has(id) || !after.has(id)) return;
-        root.animate([state(near(before.get(id), after.get(id))), { ...state(near(after.get(id), before.get(id))), opacity: after.get(id).shown ? 1 : 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(journal-${id})` });
+        const was = before.get(id), is = after.get(id), from = near(was, is), to = near(is, was);
+        const move = (group, start, end) => root.animate([state(start), { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? { duration: 200, delay: late } : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
+        const on = (box, item) => ({ ...item, left: box.left + item.left, top: box.top + item.top });
+        move('journal', from, to);
+        Object.keys(PARTS).forEach(part => {
+          const start = was.parts[part] || is.parts[part], end = is.parts[part] || was.parts[part];
+          if (start) move(part, on(from, start), on(to, end));
+        });
       });
     }, () => {});
     const settle = () => {
       if (morph !== transition) return;
       morph = null;
       root.classList.remove('m-morphing');
-      app.querySelectorAll('.journals>.journal').forEach(node => { node.style.viewTransitionName = ''; });
+      [before, after].forEach(boxes => boxes?.forEach(unname));
     };
     transition.finished.then(settle, settle);
   }
