@@ -679,6 +679,8 @@
     scrollbar-width: none;
   }
   #app.summary-page.m-board .journals::-webkit-scrollbar { display: none; }
+  /* Here, not in lockShortScrollers() (mobile.js): iOS went on using an inline value after the list had replaced the board. */
+  html.m-bleed #app.summary-page.m-board .journals { touch-action: pan-x pinch-zoom; }
   #app.summary-page.m-board .journals>.empty {
     grid-row: 1 / -1;
     width: 100cqw;
