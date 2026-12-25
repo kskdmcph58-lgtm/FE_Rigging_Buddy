@@ -912,7 +912,8 @@
     border-top: .5px solid var(--line);
     overflow-x: hidden;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    /* Up and down stop at the column; a sideways swipe over its cards goes on to the board. */
+    overscroll-behavior: auto contain;
     scroll-snap-type: none;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;

@@ -47,7 +47,7 @@
   // Another save slot (app.js switchSlot): its board starts at rest, and the stored positions are dropped.
   document.addEventListener('rigging-slot-switch', () => {
     clearTimeout(saveTimer);
-    columnScroll.clear(); recordCounts.clear();
+    columnScroll.clear(); recordCounts.clear(); columnMarks.clear();
     boardScroll = 0; reloaded = null; knownBoard = null; boardShown = false; sortMode = false;
     try { sessionStorage.removeItem(POSITIONS_KEY); } catch { /* Optional storage. */ }
   });
@@ -275,6 +275,8 @@
   }
   const railInfo = new WeakMap();
   const recordCounts = new Map();
+  // Each column's marks when the board last showed it.
+  const columnMarks = new Map();
   let boardShown = false;
   function rail$(rail) {
     if (!railInfo.has(rail)) railInfo.set(rail, { marks: null, frame: 0, timer: 0, set: -1, touching: false });
@@ -344,6 +346,8 @@
       // One more record than last time is the one just saved on the upgrade page; a restored backup is not.
       const added = count === (recordCounts.get(id) ?? count) + 1;
       recordCounts.set(id, count);
+      const sameMarks = columnMarks.get(id) === marks;
+      if (!waiting) columnMarks.set(id, marks);
       if (info.marks === null || fresh || loaded || (waiting && info.marks !== marks)) {
         info.marks = marks;
         // After a refresh: back where the user left it, once its cards are all there.
@@ -359,6 +363,10 @@
         if (latest) {
           scrollColumn(rail, cardOffset(rail, latest) + latest.offsetHeight - rail.clientHeight + 20, 0);
           scheduleColumnReturn(rail);
+        } else if (fresh && sameMarks && columnScroll.has(id)) {
+          // Nothing changed while the board was away: back where it was read, then to rest as after any scroll.
+          scrollColumn(rail, columnScroll.get(id), 0);
+          if (Math.abs(rail.scrollTop - restingTop(rail)) > 1) scheduleColumnReturn(rail);
         } else scrollColumn(rail, restingTop(rail), 0);
         return;
       }
