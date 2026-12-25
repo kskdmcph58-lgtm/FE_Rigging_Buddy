@@ -499,6 +499,7 @@ let renderedPage = null;
 const PAGE_DEPTH = { summary: 0, select: 1, levels: 2, record: 1 };
 const pageStep = (from, to) => from === 'levels' && to === 'summary' ? 1 : Math.sign(PAGE_DEPTH[to] - PAGE_DEPTH[from]);
 /* step: 1 or -1; 0 when the page stays and its record is another one (补录上一级). */
+let pageIn = { step: 0, animations: [] };
 function fadeInPage(step = 0) {
   if (!motionAllowed()) return;
   if (step) {
@@ -506,8 +507,8 @@ function fadeInPage(step = 0) {
     // a transform on #app would re-anchor the bars fixed inside it, which stay in place.
     const bars = [...app.querySelectorAll('.bottom-bar,.record-dock')].filter(bar => getComputedStyle(bar).position === 'fixed');
     const parts = node => [...node.children].flatMap(part => bars.includes(part) ? [] : bars.some(bar => part.contains(bar)) ? parts(part) : [part]);
-    playOncePainted(parts(app).map(part =>
-      part.animate({ opacity: [.4, 1], transform: [`translateX(${step * 24}px)`, 'none'] }, { id: 'page-in', duration: MOTION.large, easing: MOTION.ease })));
+    pageIn = { step, animations: playOncePainted(parts(app).map(part =>
+      part.animate({ opacity: [.4, 1], transform: [`translateX(${step * 24}px)`, 'none'] }, { id: 'page-in', duration: MOTION.large, easing: MOTION.ease }))) };
     return;
   }
   const phone = UI_MEDIA.mobileShell.matches;
@@ -519,6 +520,9 @@ function render() {
   settleInlineEdit();
   const pageChanged = renderedPage !== null && renderedPage !== page;
   const step = pageChanged ? pageStep(renderedPage, page) : 0;
+  // A redraw while the page still moves in (the seed engine arriving) replaces the moving parts: the new ones go on from there.
+  const moving = !pageChanged && pageIn.animations.find(animation => animation.playState === 'running' || animation.playState === 'paused');
+  const at = moving ? moving.currentTime : null;
   renderedPage = page;
   applyStoryPhase();
   try { sessionStorage.setItem(LOCAL_PAGE_KEY,page==='record'?'summary':page); } catch { /* Navigation memory is optional. */ }
@@ -542,6 +546,7 @@ function render() {
   if (page === 'summary') settleJournalChanges();
   scheduleLocalSave();
   if (pageChanged) fadeInPage(step);
+  else if (moving) { fadeInPage(pageIn.step); if (at) pageIn.animations.forEach(animation => { animation.currentTime = at; }); }
 }
 function renderSelect() {
   app.innerHTML =
