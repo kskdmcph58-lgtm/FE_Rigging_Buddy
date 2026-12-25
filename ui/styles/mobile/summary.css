@@ -931,7 +931,8 @@
     max-height: none;
     margin: 0;
     /* The bottom inset clears the home indicator and Safari's bar once the rail is scrolled to its end. */
-    padding: 8px 8px calc(12px + var(--m-safe-bottom));
+    padding: 8px 8px calc(12px + var(--m-safe-bottom) + var(--m-board-bleed, 0px));
+    scroll-padding-bottom: var(--m-board-bleed, 0px);
     border-top: .5px solid var(--line);
     overflow-x: hidden;
     overflow-y: auto;
@@ -1131,7 +1132,8 @@
     gap: 8px;
     height: var(--m-board-height, auto);
     margin: 0 calc(-1 * (var(--m-gutter) + var(--m-safe-right))) 0 calc(-1 * (var(--m-gutter) + var(--m-safe-left)));
-    padding: 0 calc(var(--m-gutter) + var(--m-safe-right)) calc(16px + var(--m-safe-bottom)) calc(var(--m-gutter) + var(--m-safe-left));
+    padding: 0 calc(var(--m-gutter) + var(--m-safe-right)) calc(16px + var(--m-safe-bottom) + var(--m-board-bleed, 0px)) calc(var(--m-gutter) + var(--m-safe-left));
+    scroll-padding-bottom: var(--m-board-bleed, 0px);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
