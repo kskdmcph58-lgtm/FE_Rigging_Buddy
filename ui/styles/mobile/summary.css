@@ -1208,6 +1208,16 @@
     grid-template-columns: 102px minmax(0, var(--m-list-name, max-content)) minmax(max-content, 1fr);
     grid-template-areas: "pic . ." "pic name level" "pic . .";
   }
+  /* Too narrow for the longest name beside its level (ui/mobile.js alignListNames): the level goes under the name. */
+  #app.summary-page.m-list-stacked:is(.m-sort-mode,.multi-select-mode) .journal-head {
+    grid-template-columns: 102px minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) 22px 18px minmax(0, 1fr);
+    grid-template-areas: "pic . grip" "pic name grip" "pic level grip" "pic . grip";
+  }
+  #app.summary-page.multi-select-mode.m-list-stacked .journal-head {
+    grid-template-columns: 102px minmax(0, 1fr);
+    grid-template-areas: "pic ." "pic name" "pic level" "pic .";
+  }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal-head :is(.journal-portrait,.journal-info) { display: contents; }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal-head .journal-portrait img {
     grid-area: pic;
