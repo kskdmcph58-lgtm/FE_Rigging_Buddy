@@ -568,9 +568,10 @@
     opacity: 0;
     clip-path: inset(0 -32px 100%);
     pointer-events: none;
-    transition: opacity var(--motion-base) var(--ease-standard),
-      clip-path var(--motion-base) var(--ease-standard),
-      display var(--motion-base) allow-discrete;
+    /* Unrolls evenly: --ease-standard has it nearly open within two frames, which reads as no motion at all. */
+    transition: opacity var(--motion-large) ease-out,
+      clip-path var(--motion-large) cubic-bezier(.4,0,.1,1),
+      display var(--motion-large) allow-discrete;
   }
   #app.summary-page.m-settings-open .summary-top>.m-settings {
     display: grid;
