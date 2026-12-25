@@ -340,7 +340,7 @@
       arriving = reveal();
     });
     transition.ready.then(() => {
-      arriving.forEach(animation => animation.play());
+      if (relist || !after) arriving.forEach(animation => animation.play());
       if (!after) return;
       // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
       // One scrolled up out of the list fades where it stands: from up there it would cross the nav bar.
@@ -371,7 +371,7 @@
       if (relist) return;
       const all = document.getAnimations().filter(({ effect }) => effect.pseudoElement?.startsWith('::view-transition'));
       all.forEach(animation => { animation.pause(); animation.currentTime = 0; });
-      requestAnimationFrame(() => requestAnimationFrame(() => all.forEach(animation => animation.play())));
+      requestAnimationFrame(() => requestAnimationFrame(() => [...all, ...arriving].forEach(animation => animation.play())));
     }, () => arriving.forEach(animation => animation.play()));
     const settle = () => {
       if (morph !== transition) return;
