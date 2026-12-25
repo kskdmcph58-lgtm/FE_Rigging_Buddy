@@ -313,17 +313,18 @@ function onRecordRailPointerOut(event) {
 }
 
 /* Which device a wheel gesture comes from, decided on its first event and kept until it pauses for 200ms.
-   Browsers do not say, so this reads the event: line or page steps, or a whole number of 120-unit notches
-   with no sideways part, are a mouse wheel; small continuous pixels, or any sideways part, a trackpad. A
+   Browsers do not say, so this reads the event: line or page steps, a whole number of 120-unit notches or
+   Safari's tenths of a line (4.000244px, not quite whole pixels) with no sideways part, are a mouse wheel; small continuous pixels, or any sideways part, a trackpad. A
    mouse taken for a trackpad scrolls the page (Shift+wheel or dragging still moves the rail); a trackpad
    taken for a mouse behaves as before. */
 const wheelSource = { kind: null, until: 0 };
 function wheelKind(event) {
   const now = performance.now();
   if (!wheelSource.kind || now > wheelSource.until) {
+    const rest = Math.abs(event.deltaY - Math.round(event.deltaY));
     wheelSource.kind = event.deltaMode !== 0 ? 'mouse'
       : event.deltaX !== 0 ? 'trackpad'
-      : event.wheelDeltaY && event.wheelDeltaY % 120 === 0 ? 'mouse' : 'trackpad';
+      : (event.wheelDeltaY && event.wheelDeltaY % 120 === 0) || (rest > 0 && rest < .001) ? 'mouse' : 'trackpad';
   }
   wheelSource.until = now + 200;
   return wheelSource.kind;
