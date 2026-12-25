@@ -781,6 +781,11 @@ document.addEventListener('pointerdown', e => {
   // Marquee selection and row dragging prevent the browser's normal blur.
   field.blur();
 }, true);
+// WebKit never focuses a clicked button, so the focusout below sees no relatedTarget and hides the search history
+// before the click lands. Keeping focus in the field lets the click through.
+const keepSearchFocus = e => { if (e.target.closest?.('#search-history button')) e.preventDefault(); };
+app.addEventListener('pointerdown', keepSearchFocus);
+app.addEventListener('mousedown', keepSearchFocus);
 app.addEventListener('focusout', e => {
   if (e.target.closest('.search-box') && !e.relatedTarget?.closest('.search-box')) {
     rememberSearch();
