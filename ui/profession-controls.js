@@ -1136,22 +1136,25 @@ function lateExamCards(dialog, write) {
 function examAnimate(dialog, change, root = dialog) {
   const frame = ghostFrame(dialog), before = new Map();
   const cards = () => [...root.querySelectorAll(root === dialog ? '.exam-col .exam-node' : '.exam-node')].filter(node => !node.hidden && !node.classList.contains('exam-far'));
-  // On phones the filters and the 已解锁 caption stay over the top of the list.
-  const map = dialog.querySelector('.exam-map').getBoundingClientRect(), covers = dialog.classList.contains('better-mobile') ? [dialog.querySelector('.exam-side'), dialog.querySelector('.exam-unlocked > .better-caption')] : [];
-  const bottoms = covers.map(cover => cover.getBoundingClientRect().bottom);
-  for (const node of cards()) {
-    const top = Math.max(map.top, ...bottoms.slice(0, node.closest('.exam-unlocked') ? 2 : 1));
-    before.set(node.dataset.key, { node, box: node.getBoundingClientRect(), view: { top, bottom: map.bottom } });
-  }
+  // The part of the list in view, for a column. On phones the filters and, once it sticks, the 已解锁 caption lie over its top.
+  const inView = () => {
+    const { top, bottom } = dialog.querySelector('.exam-map').getBoundingClientRect();
+    if (!dialog.classList.contains('better-mobile')) return () => ({ top, bottom });
+    const side = Math.max(top, dialog.querySelector('.exam-side').getBoundingClientRect().bottom);
+    const caption = dialog.querySelector('.exam-unlocked > .better-caption').getBoundingClientRect();
+    return unlocked => ({ top: unlocked && caption.top <= side + 1 ? Math.max(side, caption.bottom) : side, bottom });
+  };
+  const was = inView();
+  for (const node of cards()) before.set(node.dataset.key, { node, box: node.getBoundingClientRect(), unlocked: Boolean(node.closest('.exam-unlocked')) });
   change();
   if (reduceMotion()) return;
   // Cards out of view take their places at once.
   const near = box => box.bottom > frame.top && box.top < frame.bottom;
   const animations = [];
-  const place = ghostFrame(dialog), room = dialog.querySelector('.exam-map').getBoundingClientRect();
+  const place = ghostFrame(dialog), room = inView();
   const shown = new Map(cards().map(node => [node.dataset.key, node]));
-  for (const [key, { node, box, view }] of before) {
-    const seen = roomLeft(view, room);
+  for (const [key, { node, box, unlocked }] of before) {
+    const seen = roomLeft(was(unlocked), room(unlocked));
     if (shown.has(key) || box.bottom <= seen.top || box.top >= seen.bottom) continue;
     const ghost = betterGhost(node, box, seen, place);
     dialog.append(ghost);
