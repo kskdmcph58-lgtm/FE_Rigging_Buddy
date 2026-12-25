@@ -817,6 +817,8 @@
   }
   #app.summary-page.m-board .journal-head p.initial-level::after { display: none; }
   #app.summary-page.m-board .journal-head .initial-pencil { flex: none; order: -1; width: 13px; height: 13px; margin: 0; color: var(--gold); filter: drop-shadow(0 0 1px rgb(0 0 0 / .8)) drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+  /* Out of 编辑 the unseen pencil takes no room, here or in the lists. */
+  #app.summary-page .journal-head .initial-level:not(.can-edit) .initial-pencil { display: none; }
   /* Tapping the level (in 编辑) opens the field: a 44px target, ending where those of 属性期望 above and the
      buttons below begin. */
   #app.summary-page.m-board .journal-head p.initial-level.can-edit::before { content: ''; position: absolute; inset: 2px 0 -8px -8px; }
