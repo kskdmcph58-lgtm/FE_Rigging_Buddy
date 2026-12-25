@@ -696,6 +696,43 @@
     const moved = () => { windowMoved = performance.now(); };
     window.addEventListener('resize', moved);
     window.visualViewport?.addEventListener('resize', moved);
+    /* Safari keeps a pill with the address on top of its keyboard, and a tap anywhere in that row only closes the
+       keyboard. So the level dialogs move up into what is left to see above it. On a phone held sideways that is one
+       row, and field and buttons share it (.m-short, mobile/dialogs.css). They go back once the keyboard has gone, after
+       a tap on a button has done its work. */
+    let lifted = null, room = 0;
+    const liftLevels = () => {
+      const view = window.visualViewport, dialog = document.querySelector('.setup-level-dialog[open]') || lifted;
+      if (!dialog?.isConnected || view.scale > 1.01) { lifted = null; return; }
+      const first = dialog !== lifted, list = dialog.querySelector('.setup-level-dialog-body'), covered = window.innerHeight - view.height > 120;
+      if (dialog.open && covered && typingField()) {
+        room = view.height;
+        dialog.classList.toggle('m-short', room < 220);
+        list.style.maxHeight = `${Math.max(44, room - 16 - (room < 220 ? 0 : dialog.offsetHeight - list.offsetHeight))}px`;
+      } else if (first) return;
+      else if (dialog.open && !covered) {
+        lifted = null;
+        dialog.classList.remove('m-short');
+        dialog.style.translate = list.style.maxHeight = '';
+        return;
+      }
+      lifted = dialog;
+      // From field to field Safari scrolls the page under the dialog, over about 0.2s: moved along the same way, the
+      // dialog keeps its place on screen.
+      const from = first ? '0px 0px' : dialog.style.translate, to = `0px ${Math.round(view.offsetTop + (room - window.innerHeight) / 2)}px`;
+      if (to === from) return;
+      dialog.style.translate = to;
+      if (first ? motionAllowed() : typingField()) dialog.animate({ translate: [from, to] }, first ? { duration: MOTION.large, easing: MOTION.ease } : { duration: 220, easing: 'ease-in-out' });
+    };
+    ['resize', 'scroll'].forEach(name => window.visualViewport?.addEventListener(name, liftLevels));
+    // The keyboard's arrows skip a field that is scrolled out of sight, so the list keeps the next two in view.
+    document.addEventListener('focusin', ({ target }) => {
+      const list = target.closest?.('.missing-level-dialog .setup-level-dialog-body'), row = target.closest?.('.missing-level-row');
+      if (!list || !row) return;
+      const box = row.getBoundingClientRect(), view = list.getBoundingClientRect(), ahead = 2 * (box.height + 10);
+      if (box.bottom + ahead > view.bottom) list.scrollTop += Math.min(box.bottom + ahead - view.bottom, box.top - view.top);
+      else if (box.top - ahead < view.top) list.scrollTop -= Math.min(view.top - box.top + ahead, Math.max(0, view.bottom - box.bottom));
+    });
   }
   function layoutBoard() {
     const host = onSummary() ? app.querySelector('.journals') : null;

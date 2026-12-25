@@ -447,6 +447,17 @@
   dialog.app-dialog:is(.confirm-dialog,.choice-dialog,.setup-level-dialog) { width: calc(100% - 32px); max-width: 400px; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px); }
   dialog.app-dialog.choice-dialog { overflow-y: auto; }
 }
+/* The level dialogs over the keyboard of a phone held sideways (ui/mobile.js liftLevels): one row, field and buttons. */
+.setup-level-dialog.m-short { width: min(600px, calc(100% - 32px)); max-width: none; }
+.setup-level-dialog.m-short > header, .setup-level-dialog.m-short p { display: none; }
+.setup-level-dialog.m-short form { display: flex; align-items: center; }
+.setup-level-dialog.m-short .setup-level-dialog-body { flex: 1 1 0; min-width: 0; padding: 2px 0 2px 16px; scroll-snap-type: y mandatory; }
+.setup-level-dialog.m-short .missing-level-row { scroll-snap-align: center; }
+/* No room under the field for what is wrong with it: said inside the field, or in a list beside it. */
+.setup-level-dialog.m-short :is(.missing-level-field, .setup-level-dialog-body:has(> #batch-level)) { position: relative; }
+.setup-level-dialog.m-short .level-error { position: absolute; inset: 0 12px 0 auto; display: flex; align-items: center; margin: 0; pointer-events: none; }
+.setup-level-dialog.m-short .missing-level-row .level-error { right: calc(100% + 12px); }
+.setup-level-dialog.m-short footer { flex: none; padding: 0 16px; border: 0; background: none; }
 @media (width <= 600px) and (prefers-reduced-motion:no-preference) {
   dialog.app-dialog:is(.profession-picker,.ride-picker,.class-scope-dialog,.better-dialog,.expectation-dialog)[open] {
     animation: m-sheet-in 280ms cubic-bezier(.32,.72,0,1);
@@ -457,6 +468,7 @@
 /* Short landscape screens: dialogs stay centred and fit the height; their bodies scroll, footers stay put. */
 @media (height <= 500px) and (orientation:landscape) and (width < 1750px) {
   dialog.app-dialog:not(.m-sheet) { max-height: calc(100dvh - 16px); }
+  dialog.app-dialog.missing-level-dialog .setup-level-dialog-body { max-height: calc(100dvh - 152px); }
   dialog.app-dialog.profession-picker .profession-titlebar { padding: 8px 16px; }
   dialog.app-dialog.profession-picker .profession-footer { padding: 8px 16px; }
   dialog.app-dialog.profession-picker .profession-tier { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); padding: 8px 0; }
