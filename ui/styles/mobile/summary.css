@@ -1123,6 +1123,11 @@
   .m-morphing::view-transition-group(*.journal-part) { overflow: visible; border-radius: 0; background: none; }
   /* The buttons above the list as they were, fading out under the cards. */
   .m-morphing::view-transition-group(list-top) { z-index: -1; }
+  /* iPhone Safari moved the records and left the portraits' background brighter when a column became a layer of its own
+     only for the transition. */
+  @supports (-webkit-touch-callout: none) {
+    #app:is(.m-board,.m-sort-mode,.multi-select-mode) .journal { isolation: isolate; }
+  }
   .m-morphing::view-transition-old(*.journal-part),.m-morphing::view-transition-new(*.journal-part) { object-fit: fill; }
 
   /* ---------- Step 3: list view for sorting and multi-select ---------- */

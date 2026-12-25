@@ -262,8 +262,7 @@
      screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
      The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble and its check go along.
      The board's first column on screen folds and opens quicker than the rest.
-     Browsers without view transitions fade instead (playListMode); so does Safari on iOS, which shifts the cards as one
-     starts and leaves the portraits' background brighter after it. */
+     Browsers without view transitions fade instead (playListMode). */
   // Above the list, what a swap brings in (the count, the buttons, the totals on the way back) comes down into place row by
   // row, done as the rows arrive. Call before the swap; the returned call, after it, holds them at the start.
   const TOP_PARTS = '.summary-top :is(button,.metrics,.selection-count)';
@@ -290,7 +289,7 @@
     morph?.skipTransition();
     if (!motionAllowed()) { swap(); return; }
     const reveal = revealTop();
-    if (!document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); playOncePainted(reveal()); return; }
+    if (!document.startViewTransition) { swap(); playOncePainted(reveal()); return; }
     const lift = CSS.supports('view-transition-class', 'journal-part');
     const PARTS = { face: '.journal-portrait img', tip: '.journal-portrait :is(.seed-status:not([hidden]),.level-error)', check: ':scope>.row-select',
       // From one list to the other the level moves over for the grip; from the board it comes with the row.
@@ -308,7 +307,7 @@
           const item = node.querySelector(selector), box = item?.getBoundingClientRect();
           if (box?.width) parts[part] = { node: item, left: box.left - left, top: box.top - top, width: box.width, height: box.height };
         });
-        boxes.set(node.dataset.sortId, { node, parts, shown, left, top, width, height: Math.min(height, Math.max(0, floor - top) + 40) });
+        boxes.set(node.dataset.sortId, { node, parts, shown, above: top < host.top - 1, left, top, width, height: Math.min(height, Math.max(0, floor - top) + 40) });
       });
       return boxes;
     };
@@ -344,7 +343,8 @@
       arriving.forEach(animation => animation.play());
       if (!after) return;
       // Past the edge a column waits one gap away, whichever number it is, already as short as its row.
-      const near = (box, other) => box.shown ? box : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
+      // One scrolled up out of the list fades where it stands: from up there it would cross the nav bar.
+      const near = (box, other) => box.shown ? box : box.above ? other : { left: Math.max(-other.width - 8, Math.min(box.left, innerWidth + 8)),
         top: Math.max(-other.height, Math.min(box.top, floor + 8)), width: other.width, height: other.height };
       const state = box => ({ transform: `translate(${box.left}px,${box.top}px)`, width: `${box.width}px`, height: `${box.height}px` });
       const [first] = relist ? [] : [...(listMode() ? before : after)].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
@@ -357,7 +357,7 @@
       moving.forEach(id => {
         if (!before.has(id) || !after.has(id)) return;
         const was = before.get(id), is = after.get(id), from = near(was, is), to = near(is, was);
-        const move = (group, start, end) => root.animate([state(start), { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? quick : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
+        const move = (group, start, end) => root.animate([{ ...state(start), opacity: was.above ? 0 : 1 }, { ...state(end), opacity: is.shown ? 1 : 0 }], { ...(id === first ? quick : { duration: 300 }), easing: 'cubic-bezier(.4,0,.1,1)', fill: 'both', pseudoElement: `::view-transition-group(${group}-${id})` });
         const on = (box, item) => ({ ...item, left: box.left + item.left, top: box.top + item.top });
         move('journal', from, to);
         Object.keys(PARTS).forEach(part => {
@@ -367,12 +367,19 @@
         if (is.parts.check) root.animate({ transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both', pseudoElement: `::view-transition-new(check-${id})` });
         else if (was.parts.check) root.animate({ transform: [...CHECK_SCALE].reverse() }, { duration: id === first ? quick.duration : MOTION.base, easing: 'ease-in', fill: 'both', pseudoElement: `::view-transition-old(check-${id})` });
       });
+      // Past a long first paint the clock would already be well along: the first frame is held until it shows.
+      if (relist) return;
+      const all = document.getAnimations().filter(({ effect }) => effect.pseudoElement?.startsWith('::view-transition'));
+      all.forEach(animation => { animation.pause(); animation.currentTime = 0; });
+      requestAnimationFrame(() => requestAnimationFrame(() => all.forEach(animation => animation.play())));
     }, () => arriving.forEach(animation => animation.play()));
     const settle = () => {
       if (morph !== transition) return;
       morph = null;
       root.classList.remove('m-morphing');
       unname();
+      // Safari draws a transition no further than the window: the strip behind its bar comes back with a fade.
+      if (boardBleed() && onSummary()) uncoverBleed();
     };
     transition.finished.then(settle, settle);
   }
