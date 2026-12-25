@@ -407,6 +407,8 @@
     margin: 0;
     padding: 4px 0 12px;
   }
+  /* Over the board, 多选 has the same space below it as above it. */
+  #app.summary-page.m-board .summary-top { padding-bottom: 4px; }
   #app.summary-page .summary-top::after { display: none; }
   #app.summary-page .summary-top>* { order: 0; }
   #app.summary-page .summary-top>.summary-controls { display: contents; }
@@ -717,25 +719,26 @@
   #app.summary-page.m-board .journal .expand-records { display: none; }
 
   /* Column head: the narrow portrait across the top of the column, edge to edge (the column's rounded frame
-     clips its top corners), the name laid over its bottom-left corner, then one fixed 32px line: initial level
-     leading, 属性期望 trailing. Opening the level field happens inside that line, so the head never changes height. */
+     clips its top corners), the name laid over its bottom-left corner and the initial level on the same line at the
+     trailing edge, 属性期望 above it. Opening the level field happens inside that line, so the head never changes
+     height. */
   #app.summary-page.m-board .journal-head {
     grid-area: 1 / 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "pic pic" "level extra";
+    grid-template-rows: 92px;
     align-self: start;
     align-content: start;
-    align-items: center;
+    align-items: end;
     gap: 0;
     min-width: 0;
     margin: 0;
-    padding: 0 0 8px;
+    padding: 0;
   }
   #app.summary-page.m-board .journal-head .journal-info { display: contents; }
   /* A fixed band: the crop keeps its height whatever the column width and sits centred in it. */
   #app.summary-page.m-board .journal-head .journal-portrait {
-    grid-area: pic;
+    grid-area: 1 / 1 / 2 / -1;
     position: relative;
     display: flex;
     justify-content: center;
@@ -758,17 +761,17 @@
   }
   /* The name on the portrait: light text on a dark fade, the same in both themes since it sits on the art. */
   #app.summary-page.m-board .journal-head h2 {
-    grid-area: pic;
+    grid-area: 1 / 1;
     align-self: end;
     /* No shade across the portrait: where the name runs over the drawn figure, the figure fades out behind it
-       (img.m-name-fade below); a name that ends before the figure changes nothing. */
+       (img.m-text-fade below); a name that ends before the figure changes nothing. */
     justify-self: start;
     z-index: 1;
     overflow: hidden;
     min-width: 0;
     max-width: 100%;
     margin: 0;
-    padding: 10px 16px 8px 12px;
+    padding: 10px 8px 8px 12px;
     color: #f4efdf;
     font-size: 16px;
     line-height: 22px;
@@ -777,33 +780,46 @@
     text-shadow: 0 1px 2px rgb(0 0 0 / .6);
     pointer-events: none;
   }
-  /* Where the name runs over the figure, the figure itself fades out behind it, softly, the way the portrait's
-     own edges fade into the band; nothing dark is laid over it. ui/mobile.js places the fade (in the image's box). */
-  #app.summary-page.m-board .journal-head .journal-portrait img.m-name-fade {
-    -webkit-mask-image: radial-gradient(var(--m-fade-rx) var(--m-fade-ry) at var(--m-fade-x) var(--m-fade-y), rgb(0 0 0 / .12), rgb(0 0 0 / .45) 45%, #000 100%);
-    mask-image: radial-gradient(var(--m-fade-rx) var(--m-fade-ry) at var(--m-fade-x) var(--m-fade-y), rgb(0 0 0 / .12), rgb(0 0 0 / .45) 45%, #000 100%);
+  /* Where the name, or the level and 属性期望, run over the figure, the figure itself fades out behind them, softly,
+     the way the portrait's own edges fade into the band; nothing dark is laid over it. ui/mobile.js places the fades
+     (in the image's box); a side without one keeps the far-off default. */
+  #app.summary-page.m-board .journal-head .journal-portrait img.m-text-fade {
+    --m-fade-stops: rgb(0 0 0 / .12), rgb(0 0 0 / .45) 45%, #000 100%;
+    -webkit-mask-image:
+      radial-gradient(var(--m-name-rx, 1px) var(--m-name-ry, 1px) at var(--m-name-x, -99px) var(--m-name-y, 0px), var(--m-fade-stops)),
+      radial-gradient(var(--m-side-rx, 1px) var(--m-side-ry, 1px) at var(--m-side-x, -99px) var(--m-side-y, 0px), var(--m-fade-stops));
+    -webkit-mask-composite: source-in;
+    mask-image:
+      radial-gradient(var(--m-name-rx, 1px) var(--m-name-ry, 1px) at var(--m-name-x, -99px) var(--m-name-y, 0px), var(--m-fade-stops)),
+      radial-gradient(var(--m-side-rx, 1px) var(--m-side-ry, 1px) at var(--m-side-x, -99px) var(--m-side-y, 0px), var(--m-fade-stops));
+    mask-composite: intersect;
   }
   #app.summary-page.m-board .journal-head p.initial-level {
-    grid-area: level;
+    grid-area: 1 / 2;
+    justify-self: end;
     position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     gap: 4px;
     width: auto;
     min-width: 0;
-    height: 32px;
+    /* Centred on the name's line, 19px from the portrait's bottom. */
+    height: 38px;
     min-height: 0;
-    margin: 4px 0 0;
-    padding: 0 0 0 12px;
+    margin: 0;
+    padding: 0 12px 0 0;
+    color: #f4efdfd9;
     font-size: 12px;
     line-height: 16px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / .6);
     white-space: nowrap;
   }
   #app.summary-page.m-board .journal-head p.initial-level::after { display: none; }
-  #app.summary-page.m-board .journal-head .initial-pencil { flex: none; width: 13px; height: 13px; margin: 0; color: var(--gold); }
-  /* Tapping the level line (in 编辑) opens the field: the target grows into the name line above (not tappable),
-     never into its tappable neighbours below. */
-  #app.summary-page.m-board .journal-head p.initial-level.can-edit::before { content: ''; position: absolute; inset: -4px 0 -4px 8px; }
+  #app.summary-page.m-board .journal-head .initial-pencil { flex: none; order: -1; width: 13px; height: 13px; margin: 0; color: var(--gold); filter: drop-shadow(0 0 1px rgb(0 0 0 / .8)) drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+  /* Tapping the level (in 编辑) opens the field: a 44px target, ending where those of 属性期望 above and the
+     buttons below begin. */
+  #app.summary-page.m-board .journal-head p.initial-level.can-edit::before { content: ''; position: absolute; inset: 2px 0 -8px -8px; }
   #app.summary-page.m-board .journal-head .initial-level-form { min-width: 0; max-width: 100%; }
   /* Caption and field share the 32px line, so opening the field changes nothing around it. */
   #app.summary-page.m-board .journal-head .initial-level-form label { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
@@ -811,20 +827,22 @@
   /* 16px or more, or iOS zooms the page when the field takes focus. Two digits fit in 1.7em. */
   #app.summary-page.m-board .journal-head .level-field input { width: 1.7em; font-size: 16px; }
   #app.summary-page.m-board .journal-head .expectation-link {
-    grid-area: extra;
+    grid-area: 1 / 1 / 2 / -1;
     position: relative;
+    z-index: 1;
     justify-self: end;
     width: auto;
-    height: 32px;
+    height: 20px;
     min-height: 0;
-    margin: 4px 12px 0 8px;
+    margin: 0 12px 36px 0;
     padding: 0;
     font-size: 13px;
-    line-height: 32px;
+    line-height: 20px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / .6);
     white-space: nowrap;
     text-align: right;
   }
-  #app.summary-page.m-board .journal-head .expectation-link::after { content: ''; position: absolute; inset: -4px -8px; }
+  #app.summary-page.m-board .journal-head .expectation-link::after { content: ''; position: absolute; inset: -24px -12px 0 -8px; }
   #app.summary-page.m-board .journal-head .expectation-link[aria-hidden="true"] { display: none; }
 
   /* The portrait's hint: its speech bubble laid over the top of the portrait, pointing down at the face. It takes
@@ -878,7 +896,7 @@
     align-self: start;
     gap: 8px;
     margin: 0;
-    padding: 0 12px 12px;
+    padding: 12px;
   }
   #app.summary-page.m-board .journal-actions>button {
     position: relative;
