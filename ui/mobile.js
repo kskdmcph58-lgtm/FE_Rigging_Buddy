@@ -246,6 +246,13 @@
     app.querySelector('.m-settings')?.toggleAttribute('inert', active && !settingsOpen);
     app.classList.toggle('m-board', active && !listMode());
   }
+  // The board and the list for sorting and multi-select swap in place: the new one fades in, from partly visible.
+  let shownMode = null;
+  function playListMode() {
+    const mode = onSummary() ? listMode() : null, swapped = mode !== null && shownMode !== null && mode !== shownMode;
+    shownMode = mode;
+    if (swapped && motionAllowed()) playOncePainted([app.querySelector('.journals').animate({ opacity: [.4, 1] }, { id: 'list-mode', duration: MOTION.base, easing: 'ease-out' })]);
+  }
   function board() { return onSummary() && app.classList.contains('m-board') ? app.querySelector('.journals') : null; }
   function rememberBoard() {
     const host = board();
@@ -654,6 +661,7 @@
     alignListNames();
     shadeBoardNames();
     settleBoard();
+    playListMode();
     playStoryMotion();
     // Each step above measures after the writes before it, so one pass is complete: its own class writes must not
     // schedule a second one (it measured the whole board again). Changes made by anything else still do.

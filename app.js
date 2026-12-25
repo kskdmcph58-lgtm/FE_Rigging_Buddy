@@ -495,12 +495,22 @@ function portrait(c, kind = 'small', sizes = kind === 'narrow' ? '116px' : '56px
   return `<img draggable="false" src="${versioned(c.image)}" alt="" loading="lazy" decoding="async">`;
 }
 let renderedPage = null;
-/* samePage: the page stays and its record is another one (补录上一级). */
-function fadeInPage(samePage = false) {
-  // The phone layout swaps pages at once, as iOS does: a fade from blank read as a flash on the way back to step 3.
-  // Within one page nothing else tells the two apart there, so it does fade, from partly visible.
+// A page further along moves in from the right, the way back from the left. Setting up ends on step 3, further along too.
+const PAGE_DEPTH = { summary: 0, select: 1, levels: 2, record: 1 };
+const pageStep = (from, to) => from === 'levels' && to === 'summary' ? 1 : Math.sign(PAGE_DEPTH[to] - PAGE_DEPTH[from]);
+/* step: 1 or -1; 0 when the page stays and its record is another one (补录上一级). */
+function fadeInPage(step = 0) {
+  if (!motionAllowed()) return;
+  if (step) {
+    // From partly visible: a fade from blank read as a flash on the way back to step 3. Each part moves by itself:
+    // a transform on #app would re-anchor the bars fixed inside it, which stay in place.
+    const bars = [...app.querySelectorAll('.bottom-bar,.record-dock')].filter(bar => getComputedStyle(bar).position === 'fixed');
+    const parts = node => [...node.children].flatMap(part => bars.includes(part) ? [] : bars.some(bar => part.contains(bar)) ? parts(part) : [part]);
+    playOncePainted(parts(app).map(part =>
+      part.animate({ opacity: [.4, 1], transform: [`translateX(${step * 24}px)`, 'none'] }, { id: 'page-in', duration: MOTION.large, easing: MOTION.ease })));
+    return;
+  }
   const phone = UI_MEDIA.mobileShell.matches;
-  if (!motionAllowed() || (phone && !samePage)) return;
   app.getAnimations().forEach(animation => { if (animation.id === 'page-in') animation.cancel(); });
   // Opacity only: a transform on #app would re-anchor the floating selection bar.
   app.animate({ opacity: [phone ? .4 : 0, 1] }, { id: 'page-in', duration: MOTION.medium, easing: 'ease-out' });
@@ -508,6 +518,7 @@ function fadeInPage(samePage = false) {
 function render() {
   settleInlineEdit();
   const pageChanged = renderedPage !== null && renderedPage !== page;
+  const step = pageChanged ? pageStep(renderedPage, page) : 0;
   renderedPage = page;
   applyStoryPhase();
   try { sessionStorage.setItem(LOCAL_PAGE_KEY,page==='record'?'summary':page); } catch { /* Navigation memory is optional. */ }
@@ -530,7 +541,7 @@ function render() {
   // The checks above are put again by every redraw; only later writes mark a step 3 column (ui/summary.js).
   if (page === 'summary') settleJournalChanges();
   scheduleLocalSave();
-  if (pageChanged) fadeInPage();
+  if (pageChanged) fadeInPage(step);
 }
 function renderSelect() {
   app.innerHTML =
