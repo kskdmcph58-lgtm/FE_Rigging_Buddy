@@ -248,11 +248,12 @@
   /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. The browser draws both states
      once (a view transition) and only those pictures move, however many cards the columns hold. Every person near the
      screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
-     Browsers without view transitions fade instead (playListMode). */
+     Browsers without view transitions fade instead (playListMode); so does Safari on iOS, which shifts the cards as one
+     starts and leaves the portraits' background brighter after it. */
   let morph = null;
   function morphJournals(swap) {
     morph?.skipTransition();
-    if (!motionAllowed() || !document.startViewTransition) { swap(); return; }
+    if (!motionAllowed() || !document.startViewTransition || CSS.supports('-webkit-touch-callout', 'none')) { swap(); return; }
     const measure = () => {
       const host = app.querySelector('.journals').getBoundingClientRect(), boxes = new Map();
       app.querySelectorAll('.journals>.journal').forEach(node => {
