@@ -1148,6 +1148,8 @@
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journals::-webkit-scrollbar { display: none; }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal { flex: none; }
   main#app.summary-page { padding-bottom: 0; }
+  /* Off the screen while the board and the list swap (ui/mobile.js hideFar). */
+  #app.summary-page .journals>.journal.m-far>* { display: none !important; }
   #app.summary-page:is(.m-sort-mode,.multi-select-mode) .journal {
     --sort-marker-offset: -5.5px;
     position: relative;

@@ -279,10 +279,11 @@ const gap = (a, b) => Math.max(0, b.left - a.right, a.left - b.right) + Math.max
    columns: a fresh page is built before those classes, when a card still has another height. */
 function sizePendingCards() {
   if (page !== 'summary' || !app.querySelector(':scope>.journals .card-pending')) return;
-  const find = () => app.querySelector(':scope>.journals .record-chip:not(.card-pending)');
+  // A column the phone's shell has not laid out yet (.m-far, ui/mobile.js) has no heights.
+  const find = () => app.querySelector(':scope>.journals>.journal:not(.m-far) .record-chip:not(.card-pending)');
   // A board just built holds stand-ins only: without a height from before, one card is drawn to measure, or the columns
   // are too short to go back to where they were.
-  if (!find() && !app.style.getPropertyValue('--pending-card-height')) setCards([app.querySelector(':scope>.journals .card-pending')], true);
+  if (!find() && !app.style.getPropertyValue('--pending-card-height')) setCards([app.querySelector(':scope>.journals>.journal:not(.m-far) .card-pending')].filter(Boolean), true);
   const card = find();
   if (!card) return;
   const height = `${card.getBoundingClientRect().height}px`;
@@ -327,6 +328,7 @@ function scanCards() {
   const views = levels.map(level => shell ? grow(screen, CARD_WINDOW.board[level] * pitch, Infinity) : grow(screen, Infinity, CARD_WINDOW.page[level] * innerHeight));
   const keep = new Set(), now = [], ahead = [];
   for (const journal of journals) {
+    if (journal.matches('.m-far')) { journal.querySelectorAll('.record-chip').forEach(chip => keep.add(chip)); continue; }
     if (!meets(journal.getBoundingClientRect(), views[2])) continue;
     const rail = journal.querySelector(':scope>.records'), box = rail.getBoundingClientRect();
     const down = rail.scrollHeight > rail.clientHeight + 1;
