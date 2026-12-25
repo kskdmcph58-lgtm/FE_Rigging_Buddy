@@ -554,10 +554,31 @@
   // screen's edge, behind the bar, as far as it has content. So there the board runs on this far past the window
   // (more than the bar ever takes) and its scrollers keep the same length free at their end.
   const BOARD_BLEED = CSS.supports('-webkit-touch-callout', 'none') ? 180 : 0;
-  const boardBleed = () => root.classList.contains('m-fit') ? BOARD_BLEED : 0;
+  let bleeding = false;
+  const boardBleed = () => bleeding ? BOARD_BLEED : 0;
+  /* As the keyboard goes, Safari sizes the window up and down a few times and moves a page that is longer than it; a
+     board that came up long in that moment stayed 40px too high, its nav bar under the status bar. So after typing the
+     board waits at the window's own height until the window has kept its size for a while; one already long is cut
+     there meanwhile (html.m-typing, mobile/shell.css). */
+  const KEYBOARD_REST = 600;
+  let typing = false, windowMoved = 0;
+  const typingField = () => document.activeElement?.matches('textarea,input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"])');
+  function watchKeyboard() {
+    if (typingField()) windowMoved = performance.now();
+    const left = windowMoved + KEYBOARD_REST - performance.now();
+    if (left > 0) { setTimeout(watchKeyboard, Math.min(left, 200)); return; }
+    typing = false; root.classList.remove('m-typing');
+    schedule();
+  }
+  if (BOARD_BLEED) {
+    document.addEventListener('focusin', () => { if (!typing && typingField()) { typing = true; root.classList.add('m-typing'); watchKeyboard(); } });
+    const moved = () => { windowMoved = performance.now(); };
+    window.addEventListener('resize', moved);
+    window.visualViewport?.addEventListener('resize', moved);
+  }
   function layoutBoard() {
     const host = onSummary() ? app.querySelector('.journals') : null;
-    if (!host) { ['--m-board-height', '--m-board-bleed'].forEach(name => app.style.removeProperty(name)); root.classList.remove('m-fit', 'm-bleed'); return; }
+    if (!host) { ['--m-board-height', '--m-board-bleed'].forEach(name => app.style.removeProperty(name)); root.classList.remove('m-fit', 'm-bleed'); bleeding = false; return; }
     // Lock before measuring: the lock drops the body's 100vh minimum, and the page must sit at the top.
     root.classList.add('m-fit');
     if (window.scrollY) window.scrollTo(0, 0);
@@ -571,6 +592,7 @@
     const fit = Math.floor(window.innerHeight - top - after);
     const fits = fit >= BOARD_MIN;
     root.classList.toggle('m-fit', fits);
+    bleeding = BOARD_BLEED > 0 && fits && (bleeding || !typing);
     const bleed = boardBleed();
     // Write only on a change: most page updates leave the height as it is.
     for (const [name, value] of [['--m-board-height', `${Math.max(BOARD_MIN, fit) + bleed}px`], ['--m-board-bleed', `${bleed}px`]]) {
@@ -805,7 +827,7 @@
       removeNav();
       ['m-sort-mode', 'm-settings-open', 'm-board', 'm-list-stacked'].forEach(name => app.classList.remove(name));
       ['--m-board-height', '--m-board-bleed', '--m-list-level'].forEach(name => app.style.removeProperty(name));
-      root.classList.remove('m-fit', 'm-bleed');
+      root.classList.remove('m-fit', 'm-bleed'); bleeding = false;
       // Out of the shell a card has the desktop's height again; the stand-ins follow (ui/summary.js).
       sizePendingCards();
       fitLayout = '';
@@ -1010,8 +1032,13 @@
   }, { passive: false });
   window.addEventListener('scroll', () => { if (nav) updateCollapse(); }, { passive: true });
   // The board behind Safari's bar (BOARD_BLEED) is no room to scroll into: a locked page moved by a script or a focus
-  // goes back up, except under the keyboard, where Safari moves it to show the field.
-  window.addEventListener('scroll', () => { if (boardBleed() && window.scrollY > 0 && !document.activeElement?.matches('input,textarea')) window.scrollTo(0, 0); }, { passive: true });
+  // goes back up, once it has come to rest: pulled back while Safari still moves it, it stayed drawn too high.
+  let pageRest = 0;
+  window.addEventListener('scroll', () => {
+    if (!boardBleed()) return;
+    clearTimeout(pageRest);
+    pageRest = setTimeout(() => { if (boardBleed() && window.scrollY > 0 && !typing) window.scrollTo(0, 0); }, 300);
+  }, { passive: true });
   window.addEventListener('resize', schedule);
   // Safari's toolbars and rotation change the visible height without always firing a window resize.
   window.visualViewport?.addEventListener('resize', schedule);

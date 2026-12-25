@@ -237,10 +237,10 @@
      and lists scroll inside. 100vh is Safari's toolbar-hidden height, so the body's and main's minimums would overflow. */
   html.m-fit, html.m-fit body { overflow: hidden; overscroll-behavior: none; }
   /* The board runs on behind iPhone Safari's bar (mobile.js BOARD_BLEED), which a fast swipe could pull into view:
-     nothing outside the columns and lists takes an up or down swipe. Under a dialog the page ends at the window
-     again, so a swipe on the dialog has nothing to pull either. */
+     nothing outside the columns and lists takes an up or down swipe. Under a dialog or the keyboard the page
+     ends at the window again, so there is nothing to pull there either. */
   html.m-bleed, html.m-bleed body { touch-action: pan-x pinch-zoom; }
-  html.m-bleed:has(dialog[open]) body { height: 100dvh; }
+  html.m-bleed:is(.m-typing,:has(dialog[open])) body { height: 100dvh; }
   /* A page that does not scroll keeps no scrollbar gutter: on a desktop browser the reserved space showed as
      an empty strip down the right edge (phones overlay their scrollbar, so it never showed there). */
   html.m-fit, html:has(main#app.record-page) { scrollbar-gutter: auto; }
