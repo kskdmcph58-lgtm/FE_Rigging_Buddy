@@ -557,7 +557,7 @@
   const boardBleed = () => root.classList.contains('m-fit') ? BOARD_BLEED : 0;
   function layoutBoard() {
     const host = onSummary() ? app.querySelector('.journals') : null;
-    if (!host) { ['--m-board-height', '--m-board-bleed'].forEach(name => app.style.removeProperty(name)); root.classList.remove('m-fit'); return; }
+    if (!host) { ['--m-board-height', '--m-board-bleed'].forEach(name => app.style.removeProperty(name)); root.classList.remove('m-fit', 'm-bleed'); return; }
     // Lock before measuring: the lock drops the body's 100vh minimum, and the page must sit at the top.
     root.classList.add('m-fit');
     if (window.scrollY) window.scrollTo(0, 0);
@@ -576,6 +576,22 @@
     for (const [name, value] of [['--m-board-height', `${Math.max(BOARD_MIN, fit) + bleed}px`], ['--m-board-bleed', `${bleed}px`]]) {
       if (app.style.getPropertyValue(name) !== value) app.style.setProperty(name, value);
     }
+    // Zoomed in, the page has to move under the fingers again.
+    root.classList.toggle('m-bleed', bleed > 0 && (window.visualViewport?.scale || 1) < 1.01);
+  }
+  /* With its bar shrunk to a pill, Safari lets a fast swipe move even a locked page by what lies behind the bar
+     (BOARD_BLEED). mobile/shell.css (html.m-bleed) turns up and down off everywhere but in the columns and the list;
+     one of those with nothing to scroll would hand the swipe on to the page, so it is turned off there too. */
+  function lockShortScrollers() {
+    const on = root.classList.contains('m-bleed');
+    const list = app.matches('.m-sort-mode,.multi-select-mode');
+    const scrollers = onSummary() ? [...app.querySelectorAll('.journals,.journals>.journal>.records')] : [];
+    // The board itself only moves sideways; in the list modes it is the list, and the columns' rails are hidden.
+    const still = scrollers.map(node => on && (!list && node.matches('.journals') || node.scrollHeight <= node.clientHeight));
+    scrollers.forEach((node, index) => {
+      const value = still[index] ? 'pan-x pinch-zoom' : '';
+      if (node.style.touchAction !== value) node.style.touchAction = value;
+    });
   }
   /* Forecasts load as a column is scrolled: once its last card comes within a screen of the bottom of the card
      area, ten more rows are added (to LV 99). Computing rows costs next to nothing; drawing cards is what costs,
@@ -789,7 +805,7 @@
       removeNav();
       ['m-sort-mode', 'm-settings-open', 'm-board', 'm-list-stacked'].forEach(name => app.classList.remove(name));
       ['--m-board-height', '--m-board-bleed', '--m-list-level'].forEach(name => app.style.removeProperty(name));
-      root.classList.remove('m-fit');
+      root.classList.remove('m-fit', 'm-bleed');
       // Out of the shell a card has the desktop's height again; the stand-ins follow (ui/summary.js).
       sizePendingCards();
       fitLayout = '';
@@ -808,6 +824,7 @@
     alignListNames();
     shadeBoardText();
     settleBoard();
+    lockShortScrollers();
     playListMode();
     playStoryMotion();
     // Each step above measures after the writes before it, so one pass is complete: its own class writes must not
