@@ -280,9 +280,9 @@ const gap = (a, b) => Math.max(0, b.left - a.right, a.left - b.right) + Math.max
 function sizePendingCards() {
   if (page !== 'summary' || !app.querySelector(':scope>.journals .card-pending')) return;
   const find = () => app.querySelector(':scope>.journals .record-chip:not(.card-pending)');
-  // A board just built holds stand-ins only: one card is drawn to measure, or the columns are too short to go back to
-  // where they were.
-  if (!find()) setCards([app.querySelector(':scope>.journals .card-pending')], true);
+  // A board just built holds stand-ins only: without a height from before, one card is drawn to measure, or the columns
+  // are too short to go back to where they were.
+  if (!find() && !app.style.getPropertyValue('--pending-card-height')) setCards([app.querySelector(':scope>.journals .card-pending')], true);
   const card = find();
   if (!card) return;
   const height = `${card.getBoundingClientRect().height}px`;
