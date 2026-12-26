@@ -354,7 +354,8 @@
   .m-nav-button svg { width: 22px; height: 22px; flex-shrink: 0; }
   .m-nav-button.m-back { padding-left: 4px; gap: 5px; }
   .m-nav-button.m-back svg { width: 12px; height: 20px; }
-  .m-nav-button.icon { padding: 0; width: 44px; }
+  /* Step 3's three stand a little closer on a phone, so the name between them and 排序 can keep to the middle. */
+  .m-nav-button.icon { padding: 0; width: clamp(36px, 20vw - 34.5px, 44px); min-width: 0; }
   .m-nav-button[aria-pressed="true"].icon { color: var(--text); }
   .m-nav-button[aria-pressed="true"].icon::after {
     content: '';
@@ -364,7 +365,7 @@
     border-radius: 9px;
     background: var(--m-fill-strong);
   }
-  html.m-under-status .m-nav-button[aria-pressed="true"].icon::after { inset: 11px 5px; border-radius: 7px; }
+  html.m-under-status .m-nav-button[aria-pressed="true"].icon::after { inset: 11px calc(50% - 14px); border-radius: 7px; }
   /* Shapeless, so a mouse hover adds no fill (the desktop button:hover rule would); pressing still dims it. */
   .m-nav-button:hover:not(:disabled) { background: transparent; }
   .m-nav-button:disabled { color: var(--muted); opacity: .5; }
