@@ -885,7 +885,8 @@
      there meanwhile (html.m-typing, mobile/shell.css). */
   const KEYBOARD_REST = 600;
   let typing = false, windowMoved = 0;
-  const typingField = () => document.activeElement?.matches('textarea,input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"])');
+  const TYPING = 'textarea,input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"])';
+  const typingField = () => document.activeElement?.matches(TYPING);
   function watchKeyboard() {
     if (typingField()) windowMoved = performance.now();
     const left = windowMoved + KEYBOARD_REST - performance.now();
@@ -916,23 +917,28 @@
     return edge;
   }
   /* Safari also lays a band of colour over the bottom of the page while a modal dialog is open, and drops it as suddenly.
-     So over the board 更多 and the small questions (确认框) are no modals: the page darkens under a cover of its own, down
-     behind the bar, and takes no taps or focus until they have gone. A question asked from 更多 takes its cover over. */
-  let dimmed = null;
-  const overBoard = () => onSummary() && boardBleed() > 0 && !document.querySelector('dialog[open]');
+     So over the board the dialogs are no modals: each stands in the page over a cover of its own, which darkens it down
+     behind the bar, and everything under it takes no taps or focus until it has gone. The lowest layer comes first. One
+     opened as the last closes (a question asked from 更多) takes its cover over. Dialogs to type in stay modal: Safari
+     moves the page for its keyboard. */
+  const layers = [];
+  let topEdge = null;
+  const standsInPage = dialog => dialog.matches('.app-dialog') && !dialog.querySelector(TYPING) && onSummary() && boardBleed() > 0
+    && !document.querySelector('dialog[open]:not(.m-in-page)');
+  const layerOf = dialog => layers.find(layer => layer.dialog === dialog);
   function lightPage(dialog) {
-    if (dimmed?.dialog !== dialog || !dimmed.cover) return;
-    const { cover, edge } = dimmed;
-    dimmed.cover = null;
-    edge.remove();
+    const layer = layerOf(dialog), cover = layer?.cover;
+    if (!cover) return;
+    layer.cover = null;
+    if (layer === layers[0]) { topEdge?.remove(); topEdge = null; }
     if (cover.contains(dialog)) { cover.remove(); return; }
     cover.classList.add('is-leaving');
     setTimeout(() => cover.remove(), 240);
   }
   /* A question stands in the cover, so the two fade as one: Safari starts or paints two fades out of step. Its result is
      given once they have gone. */
-  function fadeWithCover(dialog) {
-    const { cover, edge } = dimmed, close = dialog.close.bind(dialog);
+  function fadeWithCover(dialog, cover) {
+    const close = dialog.close.bind(dialog);
     let leaving = false;
     cover.append(dialog);
     dialog.close = (...args) => {
@@ -941,41 +947,68 @@
       leaving = true;
       dialog.inert = true;
       dialog.classList.add('m-sheet-leaving');
-      edge.remove();
+      if (layers[0]?.dialog === dialog) { topEdge?.remove(); topEdge = null; }
       const finish = () => { if (dialog.open) close(...args); };
       const [fade] = playOncePainted([cover.animate({ opacity: [1, 0] }, { duration: MOTION.fast, fill: 'forwards' })]);
       fade.finished.then(finish, finish);
       setTimeout(finish, 400);
     };
   }
+  // The layer clips what slides out below, or the page would grow longer with it.
+  function addCover(dialog) {
+    const host = document.createElement('div'), cover = document.createElement('div');
+    host.className = 'm-layer';
+    cover.className = 'm-sheet-cover';
+    // The step under a picker step is dimmed by its own ::after.
+    cover.classList.toggle('is-clear', dialog.matches('.picker-stack-layer'));
+    host.append(cover);
+    document.body.append(host);
+    return cover;
+  }
   function showInPage(dialog, focus, escape) {
-    const back = document.activeElement;
-    if (dimmed?.cover) dimmed.dialog = dialog;
-    else {
-      const cover = document.createElement('div');
-      cover.className = 'm-sheet-cover';
-      document.body.append(cover);
-      dimmed = { dialog, cover, edge: addEdge(document.body, 'm-edge-top'), held: dimmed?.held || [] };
-    }
+    const back = document.activeElement, last = layers.at(-1);
+    const from = last && !last.dialog.open ? layers.pop() : null;
+    const layer = { dialog, cover: from?.cover || addCover(dialog), held: from?.held || [] }, { cover } = layer, host = cover.parentElement;
+    host.append(dialog);
+    layers.push(layer);
+    topEdge ||= addEdge(document.body, 'm-edge-top');
     for (const node of document.body.children) {
-      if (node === dialog || node === dimmed.cover || node.inert || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName)) continue;
+      if (node === host || node.inert || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName)) continue;
       node.inert = true;
-      dimmed.held.push(node);
+      layer.held.push(node);
     }
-    const onEscape = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); escape(); } };
+    // A tap beside a modal dialog lands on the dialog itself (closeOnOutsideTap).
+    for (const type of ['pointerdown', 'click']) cover.addEventListener(type, event => {
+      if (event.target === cover && dialog.open) dialog.dispatchEvent(new PointerEvent(type, { clientX: event.clientX, clientY: event.clientY, cancelable: true }));
+    });
+    const onEscape = event => {
+      if (event.key !== 'Escape' || layers.at(-1) !== layer || event.target.closest?.('.select-options') || document.querySelector('dialog:modal')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      escape();
+    };
     document.addEventListener('keydown', onEscape, true);
     // Before the dialog's own close handlers, which may put the focus back into the page.
     dialog.addEventListener('close', () => {
       document.removeEventListener('keydown', onEscape, true);
-      if (dimmed?.dialog !== dialog) return;
+      if (!layers.includes(layer)) return;
       lightPage(dialog);
-      dimmed.held.forEach(node => { node.inert = false; });
-      dimmed = null;
+      layers.splice(layers.indexOf(layer), 1);
+      layer.held.forEach(node => { node.inert = false; });
+      // Its dialog may still be fading (retireDialog).
+      setTimeout(() => host.remove(), 400);
       if (back?.isConnected && back !== document.body && document.activeElement === document.body) back.focus({ preventScroll: true });
     }, { once: true, capture: true });
     dialog.classList.add('m-in-page');
     dialog.setAttribute('aria-modal', 'true');
-    if (!dialog.matches('.m-sheet')) fadeWithCover(dialog);
+    if (!dialog.matches('.m-sheet')) {
+      if (Object.hasOwn(dialog, 'close')) {
+        // It slides out (animateMobilePickerClose), past the strip behind the bar too.
+        const { close } = dialog, overhang = parseFloat(getComputedStyle(dialog).getPropertyValue('--sheet-overhang')) || 0;
+        dialog.style.setProperty('--sheet-overhang', `${overhang + 80}px`);
+        dialog.close = (...args) => { lightPage(dialog); close(...args); };
+      } else fadeWithCover(dialog, cover);
+    }
     // show() would focus a button still below the window, and scroll the page to it.
     dialog.inert = true;
     dialog.show();
@@ -983,11 +1016,16 @@
     dialog.querySelector(focus)?.focus({ preventScroll: true });
   }
   if (BOARD_BLEED) {
-    const { showModal } = HTMLDialogElement.prototype;
+    const { showModal, close } = HTMLDialogElement.prototype;
     HTMLDialogElement.prototype.showModal = function () {
-      if (!media.matches || !this.matches('.confirm-dialog,.choice-dialog') || !overBoard()) { showModal.call(this); return; }
-      const focus = this.querySelector('[autofocus]') ? '[autofocus]' : 'button,input';
+      if (!media.matches || !standsInPage(this)) { showModal.call(this); return; }
+      const focus = this.querySelector('[autofocus]') ? '[autofocus]' : 'button:not(:disabled),input';
       showInPage(this, focus, () => { if (this.dispatchEvent(new Event('cancel', { cancelable: true })) && this.open) this.close(); });
+    };
+    // What is under it can take the focus at once, as under a modal dialog: the close event only comes later.
+    HTMLDialogElement.prototype.close = function (...args) {
+      close.apply(this, args);
+      if (!this.open) layerOf(this)?.held.forEach(node => { node.inert = false; });
     };
     new MutationObserver(records => records.forEach(({ target: dialog }) => {
       if (dialog.localName !== 'dialog' || !media.matches) return;
@@ -1153,7 +1191,7 @@
       retireDialog(dialog);
       if (!chosen && trigger?.isConnected) trigger.focus({ preventScroll: true });
     }, { once: true });
-    const inPage = overBoard();
+    const inPage = standsInPage(dialog);
     document.body.append(dialog);
     if (inPage) showInPage(dialog, '[data-sheet-close]', dismiss); else dialog.showModal();
   }

@@ -530,15 +530,17 @@
   }
   dialog.m-sheet.m-in-page .m-sheet-body { flex: 0 1 auto; width: 100%; max-width: 480px; margin: 0 auto; }
   dialog.m-sheet.m-in-page .m-sheet-edge { display: none; }
+  .m-layer { position: absolute; inset: 0 0 auto; z-index: 41; height: calc(100dvh + 180px); overflow: clip; pointer-events: none; }
+  .m-layer > * { pointer-events: auto; }
   .m-sheet-cover {
     position: absolute;
     inset: 0 0 auto;
-    z-index: 40;
     height: calc(100dvh + 180px);
     background: #050c0d99;
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
   }
+  .m-sheet-cover.is-clear { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .m-sheet-cover.is-leaving { opacity: 0; }
   dialog.app-dialog.m-in-page::backdrop { display: none; }
   /* A question over the board: in the middle of the window, as a modal one stands. */

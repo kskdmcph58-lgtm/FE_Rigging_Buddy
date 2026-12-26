@@ -525,3 +525,22 @@
 @media (width > 600px) and (width < 1750px) and (prefers-reduced-motion:no-preference) {
   dialog.app-dialog.ride-picker.exam-detail-sheet[open] { animation: m-sheet-in 280ms cubic-bezier(.32,.72,0,1); }
 }
+
+/* The bottom sheets in the page over the board (ui/mobile.js showInPage): they stand on the window's edge, and their last
+   surface runs on behind iPhone Safari's bar, as a shadow. */
+@media (width < 1750px) {
+  dialog.app-dialog.m-in-page { --sheet-foot: var(--surface-dialog); }
+  dialog.app-dialog.m-in-page:is(.better-dialog,.expectation-dialog) { --sheet-foot: var(--surface-raised); }
+  dialog.app-dialog.m-in-page.exam-detail-sheet { inset: auto 0 calc(100% - 100dvh); margin: auto auto 0; box-shadow: 0 80px 0 var(--sheet-foot), 0 -8px 32px #0007; }
+  dialog.app-dialog.m-in-page.picker-stack-covered { --sheet-foot: color-mix(in srgb, #050c0d 75%, var(--surface-raised)); }
+}
+@media (width <= 600px) {
+  dialog.app-dialog.m-in-page:is(.profession-picker,.ride-picker,.class-scope-dialog,.better-dialog,.expectation-dialog) {
+    inset: auto 0 calc(100% - 100dvh);
+    margin: auto 0 0;
+    box-shadow: 0 80px 0 var(--sheet-foot), 0 -8px 32px #0007;
+  }
+}
+@media (width <= 600px) and (prefers-reduced-motion:no-preference) {
+  dialog.app-dialog.m-in-page:is(.profession-picker,.ride-picker,.class-scope-dialog,.better-dialog,.expectation-dialog)[open] { animation-name: m-tab-sheet-in; }
+}
