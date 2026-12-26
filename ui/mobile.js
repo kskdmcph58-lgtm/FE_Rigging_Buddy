@@ -416,7 +416,7 @@
       stage.querySelectorAll('.touch-pressed').forEach(node => node.classList.remove('touch-pressed'));
       // A copied picture takes iPhone Safari a frame or two to show again.
       const drawn = [...stage.querySelectorAll('img')].map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); });
-      const made = { next, old, page, before, after, lines, columns, floor, toList, tops, oldTop, drawn: false };
+      const made = { next, old, page, before, after, lines, columns, floor, wide: innerWidth, toList, tops, oldTop, drawn: false };
       made.ready = Promise.race([Promise.all(drawn), new Promise(done => setTimeout(done, 60))]).then(() => { made.drawn = true; });
       return made;
     };
@@ -548,7 +548,8 @@
     if (matters(planWatch.takeRecords())) dropPlans();
     const { stage, made } = planWhole(next), moves = [];
     plans.delete(next);
-    dropPlans();
+    // The other copy goes when all is over (planLater): taking it out lays out the whole page.
+    clearTimeout(planTimer);
     let swapped = false;
     // The page itself changes under the copies once they have arrived, or when it is touched.
     const swap = () => {
@@ -573,8 +574,6 @@
       showFar();
       planLater();
     } };
-    // The bar's button answers the tap at once.
-    refreshNav();
     const start = () => {
       if (morph !== current) return;
       root.classList.add('m-morphing');
@@ -587,7 +586,12 @@
       moves.forEach(animation => { animation.pause(); animation.currentTime = 0; });
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (morph !== current) return;
-        moves.forEach(animation => { animation.cancel(); animation.play(); });
+        // The wait comes off the slow start, a ninth of the way at most.
+        moves.forEach(animation => {
+          const { delay, duration } = animation.effect.getTiming();
+          animation.effect.updateTiming({ delay: delay - Math.min(32, duration / 9) });
+          animation.cancel(); animation.play();
+        });
         Promise.all(moves.map(animation => animation.finished)).then(() => {
           if (morph !== current) return;
           swap();
@@ -597,6 +601,8 @@
       }));
     };
     if (made.drawn) start(); else made.ready.then(start);
+    // The bar's button answers the tap at once. (After the start: it measures, and the page is laid out once for both.)
+    refreshNav();
   }
   // What is new above the list comes down into place row by row, done as the rows arrive; what was there fades out.
   function moveTop({ tops, oldTop }, play) {
@@ -609,7 +615,7 @@
     if (entering) play(node, { opacity: [0, 1], transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both' });
     else play(node, { opacity: [1, 0], transform: [...CHECK_SCALE].reverse() }, { duration: quick ? FOLD_FIRST : MOTION.base, easing: 'ease-in', fill: 'both' });
   }
-  function fold({ next, old, before, after, lines, columns, floor, toList }, play) {
+  function fold({ next, old, before, after, lines, columns, floor, wide, toList }, play) {
     const [columnBoxes, rowBoxes] = toList ? [before, after] : [after, before];
     const [first] = [...columnBoxes].find(([, box]) => box.shown && box.left > -box.width / 2) || [];
     // Each is written from the column to the row, and turned round when the board opens.
@@ -618,7 +624,7 @@
     const at = (x, y) => `translate(${x}px,${y}px)`;
     const fit = (from, to) => `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${to.width / from.width},${to.height / from.height})`;
     // Past the edge a column waits one gap away, whichever number it is.
-    const near = (box, width, height) => ({ left: Math.max(-width - 8, Math.min(box.left, innerWidth + 8)), top: Math.max(-height, Math.min(box.top, floor + 8)) });
+    const near = (box, width, height) => ({ left: Math.max(-width - 8, Math.min(box.left, wide + 8)), top: Math.max(-height, Math.min(box.top, floor + 8)) });
     const selecting = next === 'multi-select-mode', selected = old.matches('.multi-select-mode');
     new Set([...columns.keys(), ...lines.keys()]).forEach(id => {
       const column = columnBoxes.get(id), row = rowBoxes.get(id), whole = columns.get(id), line = lines.get(id);
