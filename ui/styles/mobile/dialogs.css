@@ -396,8 +396,9 @@
   .editor-dialog .select-trigger { gap: 6px; }
   .editor-dialog .expectation-tool-actions > button { width: 44px; }
   .editor-dialog .rule-empty > button { min-height: 32px; padding-inline: 12px; }
-  .editor-dialog .select-options { min-width: 0; padding: 4px; }
-  .editor-dialog .select-options button { min-height: 36px; padding: 6px 10px; }
+  /* The option texts line up with the text of the button they open from. */
+  .editor-dialog .select-options { min-width: 0; padding: 3px; }
+  .editor-dialog .select-options button { min-height: 30px; padding: 4px 5px; }
 }
 
 /* Phone widths: tool dialogs become bottom sheets. */
