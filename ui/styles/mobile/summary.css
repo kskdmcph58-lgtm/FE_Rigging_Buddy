@@ -574,13 +574,15 @@
     transform: translateY(calc(-100% * var(--m-panel-up)));
     clip-path: inset(calc(100% * var(--m-panel-up)) -32px calc(-32px * (1 - var(--m-panel-up))));
     pointer-events: none;
-    /* Evenly: --ease-standard has it nearly open within two frames, which reads as no motion at all. */
-    transition: --m-panel-up var(--motion-large) cubic-bezier(.4,0,.1,1),
-      display var(--motion-large) allow-discrete;
+    /* The sheets' curve: off at once, settling without a bounce; quicker back than out. (--ease-standard has it nearly
+       open within two frames, which reads as no motion at all.) */
+    transition: --m-panel-up var(--motion-base) cubic-bezier(.32,.72,0,1),
+      display var(--motion-base) allow-discrete;
   }
   #app.summary-page.m-settings-open .summary-top>.m-settings {
     display: grid;
     --m-panel-up: 0;
+    transition-duration: var(--motion-large);
     pointer-events: auto;
   }
   @starting-style {
