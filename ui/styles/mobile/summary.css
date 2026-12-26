@@ -1116,8 +1116,9 @@
   #app.summary-page.m-board .record-chip.upgraded>.queue-exam { position: relative; z-index: 1; color: #82765c; }
 
   /* ---------- Step 3: columns folding into rows (ui/mobile.js morphJournals) ---------- */
-  /* The copies that move, over the page and under the nav bar; the real list waits unseen, its buttons at work. */
-  .m-stage { position: absolute; z-index: 28; top: 0; left: 0; width: 100%; overflow: hidden; pointer-events: none; }
+  /* The copies that move, over the page and under the nav bar. Painted as the page is, they cover the real list, whose
+     buttons stay at work: hiding it instead cost iPhone Safari 50ms before the first frame. */
+  .m-stage { position: absolute; z-index: 28; top: 0; left: 0; width: 100%; overflow: hidden; background: var(--page-paint); pointer-events: none; }
   .m-stage.m-waiting { z-index: -1; opacity: .001; }
   .m-stage>#app:not(.m-flow),.m-stage>#app:not(.m-flow)>.journals {
     position: absolute !important;
@@ -1144,7 +1145,6 @@
   .m-stage #app .m-only-face,.m-stage #app .m-only-face .journal-portrait { overflow: visible; }
   .m-stage #app .m-only-face :is(.journal-portrait img,.row-select,.row-select *,.seed-status,.seed-status *,.level-error,.level-error *) { visibility: visible; }
   .m-stage #app:not(.m-flow) .records { overflow: hidden; }
-  .m-morphing body>#app :is(.journals,.summary-top) { opacity: .001; }
   /* Only the button both states have answers meanwhile: the rest may stand under another one's copy. */
   .m-morphing body>#app .summary-top { pointer-events: none; }
   .m-morphing body>#app .summary-top [data-action="multi-select"] { pointer-events: auto; }

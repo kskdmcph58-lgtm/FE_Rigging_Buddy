@@ -151,8 +151,9 @@
   /* On the root so it also fills the scrollbar gutter; repeat-x carries the wash
      across that strip. The noise tile dithers the 8-bit steps that would
      otherwise show as bands, and its mean sits near --bg so it adds no lift. */
-  background:
+  --page-paint:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.5 0 0 0 -.63 1.5 0 0 0 -.63 1.5 0 0 0 -.63 0 0 0 0 .03'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(180deg,#172a2b 0,#152628 25%,#121f22 55%,var(--bg) 80%) repeat-x 0 0/100% 100vh,
     var(--bg);
+  background: var(--page-paint);
 }
