@@ -1225,8 +1225,10 @@ button.danger {
 html {
   overflow-x: clip;
 }
+/* The root's clip goes to the window, where a page sliding in still made Chrome on Android zoom out to fit it. */
 body {
   width: 100vw;
+  overflow-x: clip;
 }
 * {
   scrollbar-width: thin;
