@@ -274,8 +274,8 @@
     transition: border-color var(--motion-base, 160ms) ease;
   }
   body>header.m-header.m-collapsed { border-bottom-color: var(--m-hairline); }
-  /* Scroll-edge appearance: clear at the top of the page, frosted once content passes beneath. */
-  body>header.m-header:not(.m-collapsed) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* Scroll-edge appearance: clear at the top of the page but for the same upper edge, frosted once content passes beneath. */
+  body>header.m-header:not(.m-collapsed) { background: linear-gradient(var(--bg) var(--m-safe-top), transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
   body>header.m-header.m-compact+.m-large-title,
   body:has(main.record-page)>.m-large-title { display: none; }
   /* The brand sits in the middle of the bar (BRAND_TITLE in ui/mobile.js), so the header's own one is hidden. */

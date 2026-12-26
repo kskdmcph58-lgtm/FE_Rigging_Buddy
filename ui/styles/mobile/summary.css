@@ -340,6 +340,8 @@
     min-width: 0;
   }
 }
+/* How far the display settings panel is up under the bar. One number moves and cuts it: iPhone Safari ran the two apart. */
+@property --m-panel-up { syntax: '<number>'; inherits: false; initial-value: 0; }
 @media (width < 1750px) {
   .record-chip .anchor-mark { display:flex; align-items:center; align-self:flex-end; gap:4px; margin-top:8px; color:var(--muted); font:11px/16px var(--font-ui); }
   .record-chip .anchor-mark svg { width:14px; height:14px; }
@@ -544,6 +546,8 @@
      one bar: the bar's closing hairline moves to the panel's lower edge. It covers the strip and the board instead
      of pushing them down, so nothing under it moves when it opens or closes. */
   #app.summary-page .summary-top { position: relative; z-index: 6; }
+  /* Open while the columns fold, it stays over their copies. */
+  .m-stage #app.m-settings-open>.summary-top { z-index: 9999 !important; }
   #app.summary-page .summary-top>.m-settings {
     position: absolute;
     top: 0;
@@ -566,24 +570,22 @@
     backdrop-filter: saturate(1.6) blur(20px);
     box-shadow: 0 12px 24px #0004;
     /* Slides out from under the bar and back up: what is still above the bar's lower edge is cut off. */
-    transform: translateY(-100%);
-    clip-path: inset(100% -32px 0);
+    --m-panel-up: 1;
+    transform: translateY(calc(-100% * var(--m-panel-up)));
+    clip-path: inset(calc(100% * var(--m-panel-up)) -32px calc(-32px * (1 - var(--m-panel-up))));
     pointer-events: none;
     /* Evenly: --ease-standard has it nearly open within two frames, which reads as no motion at all. */
-    transition: transform var(--motion-large) cubic-bezier(.4,0,.1,1),
-      clip-path var(--motion-large) cubic-bezier(.4,0,.1,1),
+    transition: --m-panel-up var(--motion-large) cubic-bezier(.4,0,.1,1),
       display var(--motion-large) allow-discrete;
   }
   #app.summary-page.m-settings-open .summary-top>.m-settings {
     display: grid;
-    transform: none;
-    clip-path: inset(0 -32px -32px);
+    --m-panel-up: 0;
     pointer-events: auto;
   }
   @starting-style {
     #app.summary-page.m-settings-open.m-settings-entering .summary-top>.m-settings {
-      transform: translateY(-100%);
-      clip-path: inset(100% -32px 0);
+      --m-panel-up: 1;
     }
   }
   @media (prefers-reduced-motion: reduce) {
