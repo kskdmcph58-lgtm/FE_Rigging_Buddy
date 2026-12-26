@@ -288,6 +288,11 @@
     height: var(--m-bar);
     gap: 4px;
   }
+  /* The page starts at the end of an iPhone's status bar (html.m-under-status, ui/mobile.js), which already leaves
+     11px under the island: the icons go up to the page's edge, about as far from the island as from the line under them. */
+  html.m-under-status { --m-bar: 33px; }
+  html.m-under-status .m-nav-bar { padding-bottom: 11px; }
+  html.m-under-status .m-nav-title { top: 11px; }
   .m-nav-leading, .m-nav-trailing {
     position: relative;
     z-index: 1;
