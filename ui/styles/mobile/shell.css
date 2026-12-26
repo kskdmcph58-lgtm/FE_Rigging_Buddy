@@ -291,7 +291,8 @@
   /* The page starts at the end of an iPhone's status bar (html.m-under-status, ui/mobile.js), which already leaves
      11px under the island: the icons go up to the page's edge, about as far from the island as from the line under them. */
   html.m-under-status { --m-bar: 33px; }
-  html.m-under-status .m-nav-bar { padding-bottom: 11px; }
+  html.m-under-status.m-under-notch { --m-bar: 35px; }
+  html.m-under-status .m-nav-bar { padding-bottom: calc(var(--m-bar) - 22px); }
   html.m-under-status .m-nav-title { top: 11px; }
   /* Taps reach down to the controls below the bar: above it the status bar takes them. */
   html.m-under-status .m-nav-button::before { content: ''; position: absolute; inset: 0 0 -4px; }
@@ -363,6 +364,7 @@
     border-radius: 9px;
     background: var(--m-fill-strong);
   }
+  html.m-under-status .m-nav-button[aria-pressed="true"].icon::after { inset: 11px 5px; border-radius: 7px; }
   /* Shapeless, so a mouse hover adds no fill (the desktop button:hover rule would); pressing still dims it. */
   .m-nav-button:hover:not(:disabled) { background: transparent; }
   .m-nav-button:disabled { color: var(--muted); opacity: .5; }
