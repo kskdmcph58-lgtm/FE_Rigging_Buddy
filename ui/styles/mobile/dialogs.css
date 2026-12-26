@@ -388,6 +388,18 @@
   dialog.app-dialog.better-mobile .sheet-tab, dialog.app-dialog.better-mobile .sheet-tab::before, dialog.app-dialog.better-mobile .sheet-tab::after, dialog.app-dialog.better-mobile.sheet-tabbed > header.has-tabs { transition: none; }
 }
 
+/* The expectation editor packs several buttons into each condition: they are drawn 28px high, and each still takes
+   taps over 44px. The rows are 44px apart, so neighbouring areas meet without overlapping. */
+@media (width < 1750px) {
+  .editor-dialog :is([data-rule-editor], .expectation-tool-actions) button { min-height: 28px; padding: 3px 8px; }
+  .editor-dialog :is([data-rule-editor], .expectation-tool-actions) button::after { inset: -9px -5px; }
+  .editor-dialog .select-trigger { gap: 6px; }
+  .editor-dialog .expectation-tool-actions > button { width: 44px; }
+  .editor-dialog .rule-empty > button { min-height: 32px; padding-inline: 12px; }
+  .editor-dialog .select-options { min-width: 0; padding: 4px; }
+  .editor-dialog .select-options button { min-height: 36px; padding: 6px 10px; }
+}
+
 /* Phone widths: tool dialogs become bottom sheets. */
 @media (width <= 600px) {
   dialog.app-dialog:is(.profession-picker,.ride-picker,.class-scope-dialog,.better-dialog,.expectation-dialog) {
@@ -443,6 +455,7 @@
   dialog.app-dialog:is(.expectation-dialog,.better-dialog):not(.m-sheet) footer>button::after,
   dialog.app-dialog.class-scope-dialog:not(.m-sheet) .class-scope-actions>button::after { display: none; }
   dialog.app-dialog.expectation-dialog:not(.m-sheet) footer>button:first-child:nth-last-child(3) { flex: 0 0 auto; padding: 0 16px; }
+  dialog.app-dialog.editor-dialog:not(.m-sheet) footer>button { min-height: 44px; padding-inline: 8px; }
   /* Alerts: centred, inset from the edges by the page gutter. */
   dialog.app-dialog:is(.confirm-dialog,.choice-dialog,.setup-level-dialog) { width: calc(100% - 32px); max-width: 400px; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px); }
   dialog.app-dialog.choice-dialog { overflow-y: auto; }
