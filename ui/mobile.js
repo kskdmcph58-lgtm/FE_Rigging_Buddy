@@ -910,21 +910,60 @@
     return edge;
   }
   /* Safari also lays a band of colour over the bottom of the page while a modal dialog is open, and drops it as suddenly.
-     So over the board the sheet is no modal: the page darkens under a cover of its own, down behind the bar, and takes
-     no taps or focus until the sheet has gone. Returns what undoes it, the cover fading first. */
-  function dimPage(dialog) {
-    const held = [...document.body.children].filter(node => node !== dialog && !node.inert && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName));
-    held.forEach(node => { node.inert = true; });
-    const cover = document.createElement('div');
-    cover.className = 'm-sheet-cover';
-    cover.setAttribute('aria-hidden', 'true');
-    dialog.before(cover);
-    const edge = addEdge(document.body, 'm-edge-top');
-    let lit = false;
-    const light = () => { if (lit) return; lit = true; edge.remove(); cover.classList.add('is-leaving'); setTimeout(() => cover.remove(), 240); };
-    return { light, free() { held.forEach(node => { node.inert = false; }); light(); } };
+     So over the board 更多 and the small questions (确认框) are no modals: the page darkens under a cover of its own, down
+     behind the bar, and takes no taps or focus until they have gone. A question asked from 更多 takes its cover over. */
+  let dimmed = null;
+  const overBoard = () => onSummary() && boardBleed() > 0 && !document.querySelector('dialog[open]');
+  function lightPage(dialog, quick) {
+    if (dimmed?.dialog !== dialog || !dimmed.cover) return;
+    const { cover, edge } = dimmed;
+    dimmed.cover = null;
+    edge.remove();
+    cover.classList.toggle('is-quick', quick);
+    cover.classList.add('is-leaving');
+    setTimeout(() => cover.remove(), 240);
+  }
+  function showInPage(dialog, focus, escape) {
+    const back = document.activeElement;
+    if (dimmed?.cover) dimmed.dialog = dialog;
+    else {
+      const cover = document.createElement('div');
+      cover.className = 'm-sheet-cover';
+      cover.setAttribute('aria-hidden', 'true');
+      document.body.append(cover);
+      dimmed = { dialog, cover, edge: addEdge(document.body, 'm-edge-top'), held: dimmed?.held || [] };
+    }
+    for (const node of document.body.children) {
+      if (node === dialog || node.inert || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName)) continue;
+      node.inert = true;
+      dimmed.held.push(node);
+    }
+    const onEscape = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); escape(); } };
+    document.addEventListener('keydown', onEscape, true);
+    // Before the dialog's own close handlers, which may put the focus back into the page.
+    dialog.addEventListener('close', () => {
+      document.removeEventListener('keydown', onEscape, true);
+      if (dimmed?.dialog !== dialog) return;
+      lightPage(dialog, true);
+      dimmed.held.forEach(node => { node.inert = false; });
+      dimmed = null;
+      if (back?.isConnected && back !== document.body && document.activeElement === document.body) back.focus({ preventScroll: true });
+    }, { once: true, capture: true });
+    dialog.classList.add('m-in-page');
+    dialog.setAttribute('aria-modal', 'true');
+    // show() would focus a button still below the window, and scroll the page to it.
+    dialog.inert = true;
+    dialog.show();
+    dialog.inert = false;
+    dialog.querySelector(focus)?.focus({ preventScroll: true });
   }
   if (BOARD_BLEED) {
+    const { showModal } = HTMLDialogElement.prototype;
+    HTMLDialogElement.prototype.showModal = function () {
+      if (!media.matches || !this.matches('.confirm-dialog,.choice-dialog') || !overBoard()) { showModal.call(this); return; }
+      const focus = this.querySelector('[autofocus]') ? '[autofocus]' : 'button,input';
+      showInPage(this, focus, () => { if (this.dispatchEvent(new Event('cancel', { cancelable: true })) && this.open) this.close(); });
+    };
     new MutationObserver(records => records.forEach(({ target: dialog }) => {
       if (dialog.localName !== 'dialog' || !media.matches) return;
       dialog.querySelectorAll(':scope>.m-edge').forEach(edge => edge.remove());
@@ -1055,14 +1094,14 @@
     dialog.className = 'app-dialog m-sheet';
     dialog.setAttribute('aria-label', label);
     dialog.innerHTML = `<div class="m-sheet-body"><div class="m-sheet-groups">${groups.map((items, group) => `<div class="m-sheet-group">${items.map((item, index) => `<button type="button" class="${item.danger ? 'danger-text' : ''}" data-sheet="${group}:${index}" ${item.disabled ? 'disabled' : ''}>${escapeValue(item.label)}</button>`).join('')}</div>`).join('')}</div><footer><button type="button" data-sheet-close autofocus>取消</button></footer></div><div class="m-sheet-edge" aria-hidden="true"></div>`;
-    let chosen = null, leaving = false, dimmed = null;
+    let chosen = null, leaving = false;
     /* Cancelling leaves the way the sheet came in (HIG Motion: dismiss along the axis of the reveal): it slides
        back down while the dimming fades, then closes. Choosing an action closes at once, so that action's own
        dialog or file picker opens inside the same tap. */
     const dismiss = () => {
       if (leaving) return;
       leaving = true;
-      dimmed?.light();
+      lightPage(dialog, false);
       if (!motionAllowed()) { dialog.close(); return; }
       dialog.classList.add('m-sheet-leaving');
       const body = dialog.querySelector('.m-sheet-body');
@@ -1086,24 +1125,12 @@
       else if (event.target === dialog) dismiss();
     });
     dialog.addEventListener('close', () => {
-      dimmed?.free();
-      document.removeEventListener('keydown', onEscape, true);
       retireDialog(dialog);
       if (!chosen && trigger?.isConnected) trigger.focus({ preventScroll: true });
     }, { once: true });
-    const onEscape = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss(); } };
-    const inPage = onSummary() && boardBleed() > 0 && !document.querySelector('dialog[open]');
+    const inPage = overBoard();
     document.body.append(dialog);
-    if (!inPage) { dialog.showModal(); return; }
-    dialog.classList.add('m-sheet-in-page');
-    dialog.setAttribute('aria-modal', 'true');
-    dimmed = dimPage(dialog);
-    document.addEventListener('keydown', onEscape, true);
-    // show() would focus a button still below the window, and scroll the page to it.
-    dialog.inert = true;
-    dialog.show();
-    dialog.inert = false;
-    dialog.querySelector('[data-sheet-close]').focus({ preventScroll: true });
+    if (inPage) showInPage(dialog, '[data-sheet-close]', dismiss); else dialog.showModal();
   }
   window.openActionSheet = openActionSheet;
   // The slot rows stay in the desktop menu: in the shell, slots are switched in the manager (存档).

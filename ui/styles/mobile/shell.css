@@ -240,7 +240,7 @@
      nothing outside the columns and lists takes an up or down swipe. Under a dialog or the keyboard the page
      ends at the window again, so there is nothing to pull there either. */
   html.m-bleed, html.m-bleed body { touch-action: pan-x pinch-zoom; scrollbar-width: none; }
-  html.m-bleed:is(.m-typing,:has(dialog[open]:not(.m-sheet-in-page))) body { height: 100dvh; }
+  html.m-bleed:is(.m-typing,:has(dialog[open]:not(.m-in-page))) body { height: 100dvh; }
   /* A page that does not scroll keeps no scrollbar gutter: on a desktop browser the reserved space showed as
      an empty strip down the right edge (phones overlay their scrollbar, so it never showed there). */
   html.m-fit, html:has(main#app.record-page) { scrollbar-gutter: auto; }
@@ -513,9 +513,9 @@
   }
   .m-edge-top { top: 0; }
   .m-edge-bottom { bottom: 0; }
-  /* The sheet over the board (dimPage): it fills the window, its actions at the bottom, and slides away behind
+  /* The sheet over the board (showInPage): it fills the window, its actions at the bottom, and slides away behind
      Safari's bar. The cover is the other sheets' ::backdrop, but reaches as far down as the board. */
-  dialog.m-sheet.m-sheet-in-page {
+  dialog.m-sheet.m-in-page {
     position: absolute;
     inset: 0 0 auto;
     z-index: 41;
@@ -528,8 +528,8 @@
     margin: 0;
     padding: 16px 8px 8px;
   }
-  dialog.m-sheet-in-page .m-sheet-body { flex: 0 1 auto; width: 100%; max-width: 480px; margin: 0 auto; }
-  dialog.m-sheet-in-page .m-sheet-edge { display: none; }
+  dialog.m-sheet.m-in-page .m-sheet-body { flex: 0 1 auto; width: 100%; max-width: 480px; margin: 0 auto; }
+  dialog.m-sheet.m-in-page .m-sheet-edge { display: none; }
   .m-sheet-cover {
     position: absolute;
     inset: 0 0 auto;
@@ -540,10 +540,14 @@
     backdrop-filter: blur(3px);
   }
   .m-sheet-cover.is-leaving { opacity: 0; }
+  dialog.app-dialog.m-in-page::backdrop { display: none; }
+  /* A question over the board: in the middle of the window, as a modal one stands. */
+  dialog.app-dialog.m-in-page:not(.m-sheet) { position: absolute; inset: 0 0 calc(100% - 100dvh); z-index: 41; margin: auto; }
 }
 @media (width < 1750px) and (prefers-reduced-motion:no-preference) {
   .m-sheet-cover { animation: motion-fade-in var(--motion-base) ease-out; }
   .m-sheet-cover.is-leaving { transition: opacity 220ms ease-out; pointer-events: none; }
+  .m-sheet-cover.is-quick { transition-duration: var(--motion-fast); }
 }
 @media (width < 1750px) and (prefers-reduced-motion:reduce) {
   body>header.m-header, .m-nav-title { transition: none; }
