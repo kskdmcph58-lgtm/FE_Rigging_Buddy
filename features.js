@@ -330,6 +330,43 @@ function revealAfterChange() {
     for (const el of fresh) if (!fresh.some(other => other !== el && other.contains(el))) el.animate([{ opacity: 0 }, {}], { duration: MOTION.medium, easing: 'ease-out' });
   };
 }
+// The controls of a selection bar, open (on) or closed, for so many selected people.
+function refreshSelectionToolbar(scope, on, size) {
+  scope.querySelectorAll('[data-action="multi-select"]').forEach(b => {
+    b.textContent = on ? '完成多选' : '多选'; b.setAttribute('aria-pressed', String(on));
+  });
+  scope.querySelectorAll('.selection-count').forEach(el => el.textContent = on || size ? `已选 ${size} 位` : '');
+  scope.querySelectorAll('.selection-actions').forEach(el => el.hidden = !size && !on);
+  scope.querySelectorAll('[data-action="batch-expectation"],[data-action="batch-profession"]').forEach(b => b.disabled = !size);
+  scope.querySelectorAll('[data-action="delete-selected-characters"]').forEach(b => {
+    b.disabled = !size; b.hidden = !on;
+  });
+  // 清空记录 works on records and seed, so it needs a selected person who has either.
+  const clearable = visibleRoster().some(item => rowSelection.has(item.id) && (M.live(item).length || item.seed));
+  scope.querySelectorAll('[data-action="clear-selected-records"]').forEach(b => {
+    b.disabled = !clearable; b.hidden = !on;
+  });
+  // Match visual and keyboard order while keeping the desktop toggle anchored.
+  (scope.matches('.selection-toolbar') ? [scope] : scope.querySelectorAll('.selection-toolbar')).forEach(toolbar => {
+    const toggle = toolbar.querySelector('[data-action="multi-select"]');
+    const actions = toolbar.querySelector('.selection-actions');
+    const count = toolbar.querySelector('.selection-count');
+    const remove = toolbar.querySelector('[data-action="delete-selected-characters"]');
+    const clear = toolbar.querySelector('[data-action="clear-selected-records"]');
+    if (!toggle || !actions) return;
+    if (!compactSelectionToolbar.matches) {
+      toolbar.prepend(actions);
+      if (remove) toolbar.insertBefore(remove, count);
+      if (clear) toolbar.insertBefore(clear, remove || count);
+      toolbar.append(toggle);
+    } else {
+      toolbar.prepend(toggle); toolbar.insertBefore(count, toggle.nextSibling);
+      if (remove) toolbar.insertBefore(remove, count.nextSibling);
+      if (clear) toolbar.insertBefore(clear, remove || count.nextSibling);
+      toolbar.append(actions);
+    }
+  });
+}
 function refreshRowSelection() {
   if (selectionPage !== page) { clearRowSelection(); selectionPage = page; }
   const ids = rowIds();
@@ -366,40 +403,7 @@ function refreshRowSelection() {
     });
     checks.forEach(([, check], index) => { if (tops[index] !== null) check.style.top = tops[index]; });
   }
-  app.querySelectorAll('[data-action="multi-select"]').forEach(b => {
-    b.textContent = multiSelectMode ? '完成多选' : '多选'; b.setAttribute('aria-pressed', String(multiSelectMode));
-  });
-  app.querySelectorAll('.selection-count').forEach(el => el.textContent = multiSelectMode || rowSelection.size ? `已选 ${rowSelection.size} 位` : '');
-  app.querySelectorAll('.selection-actions').forEach(el => el.hidden = !rowSelection.size && !multiSelectMode);
-  app.querySelectorAll('[data-action="batch-expectation"],[data-action="batch-profession"]').forEach(b => b.disabled = !rowSelection.size);
-  app.querySelectorAll('[data-action="delete-selected-characters"]').forEach(b => {
-    b.disabled = !rowSelection.size; b.hidden = !multiSelectMode;
-  });
-  // 清空记录 works on records and seed, so it needs a selected person who has either.
-  const clearable = visibleRoster().some(item => rowSelection.has(item.id) && (M.live(item).length || item.seed));
-  app.querySelectorAll('[data-action="clear-selected-records"]').forEach(b => {
-    b.disabled = !clearable; b.hidden = !multiSelectMode;
-  });
-  // Match visual and keyboard order while keeping the desktop toggle anchored.
-  app.querySelectorAll('.selection-toolbar').forEach(toolbar => {
-    const toggle = toolbar.querySelector('[data-action="multi-select"]');
-    const actions = toolbar.querySelector('.selection-actions');
-    const count = toolbar.querySelector('.selection-count');
-    const remove = toolbar.querySelector('[data-action="delete-selected-characters"]');
-    const clear = toolbar.querySelector('[data-action="clear-selected-records"]');
-    if (!toggle || !actions) return;
-    if (!compactSelectionToolbar.matches) {
-      toolbar.prepend(actions);
-      if (remove) toolbar.insertBefore(remove, count);
-      if (clear) toolbar.insertBefore(clear, remove || count);
-      toolbar.append(toggle);
-    } else {
-      toolbar.prepend(toggle); toolbar.insertBefore(count, toggle.nextSibling);
-      if (remove) toolbar.insertBefore(remove, count.nextSibling);
-      if (clear) toolbar.insertBefore(clear, remove || count.nextSibling);
-      toolbar.append(actions);
-    }
-  });
+  refreshSelectionToolbar(app, multiSelectMode, rowSelection.size);
   updateFloatingSelectionBar();
   if (page === 'summary') refreshRecordRails();
   if (page === 'levels') refreshSetupExpectationSummaries();

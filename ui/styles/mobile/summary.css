@@ -1111,7 +1111,8 @@
   /* ---------- Step 3: columns folding into rows (ui/mobile.js morphJournals) ---------- */
   /* The copies that move, over the page and under the nav bar; the real list waits unseen, its buttons at work. */
   .m-stage { position: absolute; z-index: 28; top: 0; left: 0; width: 100%; overflow: hidden; pointer-events: none; }
-  .m-stage>#app,.m-stage .journals {
+  .m-stage.m-waiting { z-index: -1; opacity: .001; }
+  .m-stage>#app:not(.m-flow),.m-stage>#app:not(.m-flow)>.journals {
     position: absolute !important;
     inset: 0 !important;
     display: block !important;
@@ -1123,15 +1124,17 @@
     padding: 0 !important;
     overflow: visible !important;
   }
-  .m-stage>#app>.summary-top { position: absolute; margin: 0; }
+  /* The next state while it is measured (planMorph): in its own layout, where the page stands. */
+  .m-stage>#app.m-flow { position: absolute; margin: 0; }
+  .m-stage>#app:not(.m-flow)>.summary-top { position: absolute; margin: 0; }
   .m-stage .m-fold { position: absolute; overflow: hidden; border-radius: var(--m-radius); }
-  .m-stage #app .journal { position: absolute !important; min-height: 0; transform-origin: 0 0; }
-  .m-stage #app .journal-portrait :is(img,canvas) { transform-origin: 0 0; }
-  .m-stage #app .m-no-face :is(.journal-portrait :is(img,canvas),.row-select) { visibility: hidden; }
+  .m-stage #app:not(.m-flow) .journal { position: absolute !important; min-height: 0; transform-origin: 0 0; }
+  .m-stage #app .journal-portrait img { transform-origin: 0 0; }
+  .m-stage #app .m-no-face :is(.journal-portrait img,.row-select) { visibility: hidden; }
   .m-stage #app .m-only-face,.m-stage #app .m-only-face * { visibility: hidden; }
   .m-stage #app .m-only-face,.m-stage #app .m-only-face .journal-portrait { overflow: visible; }
-  .m-stage #app .m-only-face :is(.journal-portrait :is(img,canvas),.row-select,.row-select *) { visibility: visible; }
-  .m-stage #app .records { overflow: hidden; }
+  .m-stage #app .m-only-face :is(.journal-portrait img,.row-select,.row-select *) { visibility: visible; }
+  .m-stage #app:not(.m-flow) .records { overflow: hidden; }
   .m-morphing body>#app .journals { opacity: .001; }
   /* iPhone Safari drew the portraits' background brighter while a column was a layer of its own. */
   @supports (-webkit-touch-callout: none) {
