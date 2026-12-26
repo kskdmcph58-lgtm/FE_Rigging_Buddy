@@ -240,7 +240,7 @@
      nothing outside the columns and lists takes an up or down swipe. Under a dialog or the keyboard the page
      ends at the window again, so there is nothing to pull there either. */
   html.m-bleed, html.m-bleed body { touch-action: pan-x pinch-zoom; scrollbar-width: none; }
-  html.m-bleed:is(.m-typing,:has(dialog[open])) body { height: 100dvh; }
+  html.m-bleed:is(.m-typing,:has(dialog[open]:not(.m-sheet-in-page))) body { height: 100dvh; }
   /* A page that does not scroll keeps no scrollbar gutter: on a desktop browser the reserved space showed as
      an empty strip down the right edge (phones overlay their scrollbar, so it never showed there). */
   html.m-fit, html:has(main#app.record-page) { scrollbar-gutter: auto; }
@@ -497,6 +497,53 @@
     background: color-mix(in srgb, #050c0d 60%, var(--bg));
     pointer-events: none;
   }
+}
+@media (width < 1750px) {
+  /* For Safari's bars (ui/mobile.js addEdge). Under 11px high, Safari passes it over. */
+  .m-edge {
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 42;
+    height: 12px;
+    background-color: color-mix(in srgb, #050c0d 60%, var(--bg));
+    -webkit-background-clip: text;
+    background-clip: text;
+    pointer-events: none;
+  }
+  .m-edge-top { top: 0; }
+  .m-edge-bottom { bottom: 0; }
+  /* The sheet over the board (dimPage): it fills the window, its actions at the bottom, and slides away behind
+     Safari's bar. The cover is the other sheets' ::backdrop, but reaches as far down as the board. */
+  dialog.m-sheet.m-sheet-in-page {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 41;
+    box-sizing: border-box;
+    justify-content: flex-end;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 16px 8px 8px;
+  }
+  dialog.m-sheet-in-page .m-sheet-body { flex: 0 1 auto; width: 100%; max-width: 480px; margin: 0 auto; }
+  dialog.m-sheet-in-page .m-sheet-edge { display: none; }
+  .m-sheet-cover {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 40;
+    height: calc(100dvh + 180px);
+    background: #050c0d99;
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+  .m-sheet-cover.is-leaving { opacity: 0; }
+}
+@media (width < 1750px) and (prefers-reduced-motion:no-preference) {
+  .m-sheet-cover { animation: motion-fade-in var(--motion-base) ease-out; }
+  .m-sheet-cover.is-leaving { transition: opacity 220ms ease-out; pointer-events: none; }
 }
 @media (width < 1750px) and (prefers-reduced-motion:reduce) {
   body>header.m-header, .m-nav-title { transition: none; }
