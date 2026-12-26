@@ -110,7 +110,7 @@
       const back = find('back');
       if (back) leading.push(proxy(back, { label: '选择', icon: ICONS.back, kind: 'm-back', aria: '返回选择人物' }));
     } else if (page === 'summary') {
-      leading.push(local('sort', { label: sortMode ? '完成' : '排序', aria: sortMode ? '完成排序' : '调整人物顺序', pressed: sortMode }));
+      leading.push(local('sort', { label: sortWanted ? '完成' : '排序', aria: sortWanted ? '完成排序' : '调整人物顺序', pressed: sortWanted }));
       trailing.push(local('settings', { label: '显示设置', icon: ICONS.settings, kind: 'icon', aria: '剧情范围、路线与兵种推荐范围', pressed: settingsOpen }));
       const add = find('add');
       if (add) trailing.push(proxy(add, { icon: ICONS.add, kind: 'icon', aria: '添加人物' }));
@@ -230,7 +230,7 @@
     morph?.finish();
     sortWanted = on;
     rememberBoard();
-    morphJournals(() => swapSortMode(on), on ? 'm-sort-mode' : 'm-board', on && listMode());
+    morphJournals(() => swapSortMode(on), on ? 'm-sort-mode' : 'm-board');
   }
   function swapSortMode(on) {
     sortMode = on;
@@ -256,29 +256,13 @@
       sortMode = false;
       swap();
       if (sorting) { applyClasses(); refreshNav(); }
-    }, multiSelectMode ? 'm-board' : 'multi-select-mode', sortMode);
+    }, multiSelectMode ? 'm-board' : 'multi-select-mode');
   }
   /* 排序 folds each person's column into its row and moves it there; 完成 plays it back. Copies of the people on
      the screen, in both states, move over the page by transform and opacity alone. Every person near the screen takes part; a column off to the side waits just past the edge, so nobody crosses the screen at speed.
      The portrait is the same picture in both, so it is lifted out and grows or shrinks on its way; its bubble and its check go along.
      The board's first column on screen folds and opens quicker than the rest. */
-  // Above the list, what a swap brings in (the count, the buttons, the totals on the way back) comes down into place row by
-  // row, done as the rows arrive. Call before the swap; the returned call, after it, holds them at the start.
   const TOP_PARTS = '.summary-top :is(button,.metrics,.selection-count)';
-  function revealTop() {
-    const widths = () => new Map([...app.querySelectorAll(TOP_PARTS)].map(node => [node, node.getBoundingClientRect()]).filter(([, box]) => box.width));
-    const before = widths();
-    return () => {
-      const fresh = [...widths()].filter(([node, box]) => Math.abs((before.get(node)?.width ?? 0) - box.width) > 1);
-      const rows = [...new Set(fresh.map(([, box]) => Math.round(box.bottom)))].sort((a, b) => a - b);
-      return fresh.map(([node, box]) => {
-        const animation = node.animate([{ opacity: 0, transform: 'translateY(-6px)' }, {}],
-          { id: 'top-in', duration: MOTION.base, delay: 60 + 40 * Math.min(2, rows.indexOf(Math.round(box.bottom))), easing: 'ease-out', fill: 'backwards' });
-        animation.pause();
-        return animation;
-      });
-    };
-  }
   /* A swap lays out only the people near the screen. The rest are empty boxes for its length (a column's width and a row's
      height are fixed, so nothing moves), and come back nearest first, a few a frame, or all at once when the board or
      the list is touched. */
@@ -288,7 +272,8 @@
   function nearby(journals, toList, listTop, spare) {
     // A row is 62px and a column 272px, each 8px from the next.
     const [start, size, pitch] = toList ? [listTop, innerHeight + BOARD_BLEED, 70] : [boardScroll, innerWidth, 280];
-    const first = Math.floor(start / pitch) - spare, last = Math.ceil((start + size) / pitch) + spare;
+    // (They start past the page's margin, a notch's included.)
+    const first = Math.floor((start - 80) / pitch) - spare, last = Math.ceil((start + size) / pitch) + spare;
     const near = new Set(journals.slice(Math.max(0, first), last + 1));
     // The list's level column and its one or two lines follow the widest texts of all: those are laid out in any case.
     if (toList) {
@@ -347,14 +332,12 @@
   /* The whole motion is laid out before the page changes: what is on screen is copied, and where everybody goes is read
      off a copy of the page in its next state (next: the class of that state). It is done unseen while the page rests, so
      that a tap finds the copies drawn and the motion starts at once. */
-  function planMorph(next) {
+  function* planMorph(next, stage) {
     const toList = LISTS.includes(next), floor = innerHeight + boardBleed();
     const list = app.querySelector('.journals'), journals = [...list.querySelectorAll(':scope>.journal')];
-    const stage = document.createElement('div');
-    stage.className = 'm-stage m-waiting';
-    stage.inert = true;
-    stage.style.height = `${floor}px`;
-    const before = measureJournals(app, floor);
+    const relist = toList && listMode(), scrolled = relist ? list.scrollTop : 0;
+    const before = measureJournals(app, floor), widths = page => [...page.querySelectorAll(TOP_PARTS)].map(node => [node, node.getBoundingClientRect()]);
+    const topBox = app.querySelector('.summary-top').getBoundingClientRect(), were = widths(app);
     const pin = (node, box, layer) => {
       node.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;z-index:${box.order * 5 + layer}`;
       return node;
@@ -365,7 +348,7 @@
     page.classList.add('m-flow');
     page.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px`;
     if (!toList) drawNextCards(journals);
-    const near = nearby(journals, toList, 0, 0);
+    const near = nearby(journals, toList, scrolled, relist ? 2 : 0);
     host.append(...journals.map(node => {
       if (near.has(node)) return copyJournal(node, !toList);
       const empty = node.cloneNode(false);
@@ -377,24 +360,60 @@
     // The people on screen as they are.
     const old = app.cloneNode(false), leaving = list.cloneNode(false), copies = new Map();
     old.append(leaving);
-    before.forEach((box, id) => { if (box.shown) { const node = copyJournal(box.node, toList); copies.set(id, node); leaving.append(node); } });
-    stage.append(old, page);
+    if (!relist) before.forEach((box, id) => { if (box.shown) { const node = copyJournal(box.node, toList); copies.set(id, node); leaving.append(node); } });
+    const oldTop = app.querySelector('.summary-top').cloneNode(true);
+    old.prepend(oldTop);
+    pin(oldTop, { ...topBox.toJSON(), order: 0 }, 0);
+    yield;
+    // From one list to the other the page goes under the leaving buttons, as it does when it is the real one.
+    stage.append(...relist ? [page, old] : [old, page]);
+    host.remove();
     document.body.append(stage);
+    yield;
     page.querySelectorAll('.selection-toolbar').forEach(layoutCompactSelectionToolbar);
+    page.append(host);
+    yield;
     alignListNames(page);
     host.style.height = `${floor - host.getBoundingClientRect().top}px`;
     const aside = toList ? 0 : Math.max(0, Math.min(boardScroll, host.scrollWidth - host.clientWidth));
+    if (relist) host.scrollTop = scrolled;
     const after = measureJournals(page, floor, aside);
+    // Above the list, what the change brings in (the count, the buttons, the totals on the way back).
+    const tops = widths(page).filter(([, box], index) => box.width && Math.abs((were[index]?.[1].width ?? 0) - box.width) > 1);
+    const pictures = () => {
+      // A copied picture takes iPhone Safari a frame or two to show again.
+      const drawn = [...stage.querySelectorAll('img')].map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); });
+      const made = { next, old, page, before, after, lines, columns, floor, toList, tops, oldTop, drawn: false };
+      made.ready = Promise.race([Promise.all(drawn), new Promise(done => setTimeout(done, 60))]).then(() => { made.drawn = true; });
+      return made;
+    };
+    const lines = new Map(), columns = new Map();
+    if (relist) {
+      const [id, box] = [...after].find(([id, box]) => box.shown && before.get(id)?.shown) || [], shift = box ? before.get(id).top - box.top : 0;
+      // Starting higher, it is that much longer meanwhile, or the page would show below it.
+      if (shift < 0) { host.style.height = `${host.offsetHeight - shift}px`; host.style.paddingBottom = `${parseFloat(getComputedStyle(host).paddingBottom) - shift}px`; }
+      const checks = [];
+      if (next !== 'multi-select-mode') before.forEach(box => {
+        const check = box.shown && box.node.querySelector(':scope>.row-select')?.cloneNode(true);
+        if (!check) return;
+        const row = box.node.cloneNode(false);
+        row.append(check);
+        row.classList.add('m-only-face');
+        leaving.append(pin(row, box, 1));
+        checks.push(row);
+      });
+      return Object.assign(pictures(), { move: { host, shift, checks } });
+    }
+    const pageTop = page.querySelector('.summary-top'), nextTop = pageTop.getBoundingClientRect();
     const sources = toList ? before : after, bars = new Map();
     sources.forEach((box, id) => {
       if (box.shown) bars.set(id, [...box.node.querySelectorAll(':scope>:is(.journal-head,.journal-actions)')].map(part => `${part.offsetHeight}px`).join(' '));
     });
     // Measured: from here on everybody stands alone, each person's copies over those of the people before.
     page.classList.remove('m-flow');
-    page.replaceChildren(host);
+    page.replaceChildren(pin(pageTop, { ...nextTop.toJSON(), order: 0 }, 0), host);
     host.replaceChildren(...[...after.values()].filter(box => box.shown).map(box => box.node));
     after.forEach((box, id) => { if (box.shown && !toList) copies.set(id, box.node); });
-    const lines = new Map(), columns = new Map();
     (toList ? after : before).forEach((box, id) => { if (box.shown) lines.set(id, pin(toList ? box.node : leaving.children[lines.size], box, 1)); });
     sources.forEach((box, id) => {
       if (!box.shown) return;
@@ -424,12 +443,8 @@
       line.classList.add('m-no-face');
       lines.set(id, Object.assign(line, { face }));
     });
-    columns.forEach(({ inner }, id) => { const at = columnScroll.get(id); if (at) inner.querySelector('.records').scrollTop = at; });
-    // A copied picture takes iPhone Safari a frame or two to show again.
-    const pictures = [...stage.querySelectorAll('img')].map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); });
-    const made = { next, stage, old, before, after, lines, columns, floor, toList, drawn: false };
-    made.ready = Promise.race([Promise.all(pictures), new Promise(done => setTimeout(done, 120))]).then(() => { made.drawn = true; });
-    return made;
+    columns.forEach(({ inner }, id) => { const at = columnScroll.get(id); const rail = at && inner.querySelector('.records'); if (rail) rail.scrollTop = at; });
+    return pictures();
   }
   // The cards the board opens on, where they are still stand-ins (people sorted to the front, say).
   function drawNextCards(journals) {
@@ -439,55 +454,85 @@
     });
     if (cards.length) setCards(cards, true);
   }
+  const MODE_BUTTONS = '[data-mobile-action="sort"],#app [data-action="multi-select"]';
   const PLAN_REST = 400, plans = new Map();
   let planTimer = 0;
+  function planFor(next) {
+    if (!plans.has(next)) {
+      const stage = document.createElement('div');
+      stage.className = 'm-stage m-waiting';
+      stage.inert = true;
+      stage.style.height = `${innerHeight + boardBleed()}px`;
+      plans.set(next, { stage, steps: planMorph(next, stage), made: null });
+    }
+    return plans.get(next);
+  }
+  function planStep(plan) {
+    const { done, value } = plan.steps.next();
+    if (done) plan.made = value;
+    planWatch.takeRecords();
+  }
+  function planWhole(next) {
+    const plan = planFor(next);
+    while (!plan.made) planStep(plan);
+    return plan;
+  }
   function dropPlans() {
     clearTimeout(planTimer);
-    plans.forEach(made => made.stage.remove());
+    plans.forEach(plan => plan.stage.remove());
     plans.clear();
   }
-  // Any change to the page or its scroll makes them again, one at a time, once it has rested.
+  // Any change to the page or its scroll makes them again, a short step at a time, once it has rested.
   function planLater() {
     dropPlans();
     if (!morph && media.matches && onSummary() && motionAllowed()) planTimer = setTimeout(planNext, PLAN_REST);
   }
+  const canPlan = () => !morph && media.matches && onSummary() && motionAllowed() && !document.hidden && app.querySelector('.journals>.journal') && !document.querySelector('dialog[open]')
+    && !typingField() && !app.querySelector(':scope>.journals>.journal.m-far') && getComputedStyle(app).transform === 'none' && !app.getAnimations().length;
+  const nextModes = () => ['m-board', ...LISTS].filter(name => name !== (sortMode ? 'm-sort-mode' : listMode() ? 'multi-select-mode' : 'm-board'));
   function planNext() {
-    const next = (listMode() ? ['m-board'] : LISTS).find(name => !plans.has(name));
-    if (!next || morph || document.hidden || !onSummary() || !app.querySelector('.journals>.journal') || document.querySelector('dialog[open]')) return;
-    if (typingField() || app.querySelector(':scope>.journals>.journal.m-far') || getComputedStyle(app).transform !== 'none' || app.getAnimations().length) { planTimer = setTimeout(planNext, PLAN_REST); return; }
-    rememberBoard();
-    plans.set(next, planMorph(next));
-    planWatch.takeRecords();
-    planTimer = setTimeout(planNext, 60);
+    if (morph || !media.matches || !onSummary()) return;
+    const next = nextModes().find(name => !plans.get(name)?.made);
+    if (!next) return;
+    if (!canPlan()) { planTimer = setTimeout(planNext, PLAN_REST); return; }
+    if (!plans.has(next)) rememberBoard();
+    planStep(planFor(next));
+    planTimer = setTimeout(planNext, 30);
   }
   const planWatch = new MutationObserver(records => { if (matters(records)) planLater(); });
-  function morphJournals(change, next, relist = false) {
-    const toList = LISTS.includes(next);
-    if (!motionAllowed()) { dropPlans(); hideFar(toList, 0); change(); setTimeout(showFar, MOTION.base); return; }
-    if (relist) { dropPlans(); moveList(change, next); return; }
+  // Pressed before it is ready, the rest is done while the finger is down.
+  document.addEventListener('pointerdown', event => {
+    const button = event.target.closest?.(MODE_BUTTONS);
+    if (!button) return;
+    const own = button.dataset.mobileAction ? 'm-sort-mode' : 'multi-select-mode';
+    requestAnimationFrame(() => setTimeout(() => {
+      if (!canPlan()) return;
+      const next = nextModes().includes(own) ? own : 'm-board';
+      if (plans.get(next)?.made) return;
+      if (!plans.has(next)) rememberBoard();
+      planWhole(next);
+    }));
+  }, { capture: true, passive: true });
+  function morphJournals(change, next) {
+    const toList = LISTS.includes(next), listTop = toList && listMode() ? app.querySelector('.journals').scrollTop : 0;
+    if (!motionAllowed()) { dropPlans(); hideFar(toList, listTop); change(); setTimeout(showFar, MOTION.base); return; }
     if (matters(planWatch.takeRecords())) dropPlans();
-    const made = plans.get(next) || planMorph(next), { stage } = made, moves = [];
+    const { stage, made } = planWhole(next), moves = [];
     plans.delete(next);
     dropPlans();
-    let swapped = false, over = false;
-    // The page itself changes under the copies, once they are on their way.
+    let swapped = false;
+    // The page itself changes under the copies once they have arrived, or when it is touched.
     const swap = () => {
       if (swapped) return;
       swapped = true;
-      const reveal = revealTop(), top = app.querySelector('.summary-top'), leaving = top?.cloneNode(true), box = top?.getBoundingClientRect(), was = top?.innerHTML;
-      hideFar(toList, 0);
+      if (!onSummary()) return;
+      hideFar(toList, listTop);
       change();
-      if (!onSummary()) { current.finish(); return; }
+      const list = app.querySelector('.journals');
+      if (listTop && list) list.scrollTop = listTop;
+      if (!onSummary()) return;
       cancelAnimationFrame(frame);
       update();
-      // The buttons above the list as they were, fading out under the cards.
-      if (leaving && was !== app.querySelector('.summary-top')?.innerHTML) {
-        leaving.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-        made.old.prepend(leaving);
-        leaving.animate({ opacity: [1, 0] }, { duration: MOTION.base, easing: 'ease-out', fill: 'both' });
-      }
-      playOncePainted(reveal());
-      if (over) current.finish();
     };
     const current = morph = { finish() {
       if (morph !== current) return;
@@ -499,15 +544,37 @@
       showFar();
       planLater();
     } };
+    // The bar's button answers the tap at once.
+    refreshNav();
     const start = () => {
       if (morph !== current) return;
       root.classList.add('m-morphing');
       stage.classList.remove('m-waiting');
-      fold(made, (node, frames, options) => { if (node) moves.push(node.animate(frames, options)); });
-      Promise.all(moves.map(animation => animation.finished)).then(() => { over = true; if (swapped) current.finish(); }, () => {});
-      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (morph === current) swap(); })));
+      const play = (node, frames, options) => { if (node) moves.push(node.animate(frames, options)); };
+      if (made.move) moveList(made, play); else fold(made, play);
+      moveTop(made, play);
+      // The first frame is held until it shows, or the start is over before anything is drawn. Then each starts afresh
+      // (cancel): iPhone Safari left some that only went on from their pause standing at that frame.
+      moves.forEach(animation => { animation.pause(); animation.currentTime = 0; });
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (morph !== current) return;
+        moves.forEach(animation => { animation.cancel(); animation.play(); });
+        Promise.all(moves.map(animation => animation.finished)).then(() => {
+          if (morph !== current) return;
+          swap();
+          // The copies stay until the page has been drawn under them.
+          requestAnimationFrame(() => requestAnimationFrame(current.finish));
+        }, () => {});
+      }));
     };
     if (made.drawn) start(); else made.ready.then(start);
+  }
+  // What is new above the list comes down into place row by row, done as the rows arrive; what was there fades out.
+  function moveTop({ tops, oldTop }, play) {
+    const rows = [...new Set(tops.map(([, box]) => Math.round(box.bottom)))].sort((a, b) => a - b);
+    tops.forEach(([node, box]) => play(node, [{ opacity: 0, transform: 'translateY(-6px)' }, {}],
+      { id: 'top-in', duration: MOTION.base, delay: 60 + 40 * Math.min(2, rows.indexOf(Math.round(box.bottom))), easing: 'ease-out', fill: 'backwards' }));
+    play(oldTop, { opacity: [1, 0] }, { duration: MOTION.base, easing: 'ease-out', fill: 'both' });
   }
   function checksMove(play, node, entering, quick) {
     if (entering) play(node, { opacity: [0, 1], transform: CHECK_SCALE }, { ...CHECK_IN, easing: MOTION.ease, fill: 'both' });
@@ -534,6 +601,10 @@
         way(whole.clip, [{ transform: at(0, 0) }, { transform: at(x, y - cut) }], id);
         way(whole.clip, [{ opacity: 1 }, { opacity: 1, offset: .4 }, { opacity: 0, offset: .85 }, { opacity: 0 }], id);
         way(whole.inner, [{ transform: at(0, 0) }, { transform: at(0, cut) }], id);
+        // What is written over the cards and the face goes first, and is back once the column stands.
+        [whole.inner, whole.face].forEach(part => part?.querySelectorAll('.seed-status,.level-error,.hand-drawn-mark').forEach(note => (toList
+          ? play(note, [{}, { opacity: 0 }], { duration: 100, easing: 'ease-out', fill: 'both' })
+          : play(note, [{ opacity: 0 }, {}], { duration: 100, delay: FOLD.duration - 100, easing: 'ease-out', fill: 'both' }))));
         if (whole.face) {
           way(whole.face, [{ transform: at(0, 0) }, { transform: at(x, y) }], id);
           if (line?.face) way(whole.face.querySelector(PORTRAIT), [{ transform: 'none' }, { transform: fit(column.face, row.face) }], id);
@@ -554,70 +625,19 @@
     });
   }
   // From one list to the other every row goes the same way: the list moves as one.
-  function moveList(change, next) {
-    const list = app.querySelector('.journals'), scrolled = list.scrollTop, floor = innerHeight + boardBleed(), moves = [];
-    const play = (node, frames, options) => { if (node) moves.push(node.animate(frames, options)); };
-    const before = measureJournals(app, floor), reveal = revealTop(), top = app.querySelector('.summary-top').cloneNode(true), box = app.querySelector('.summary-top').getBoundingClientRect();
-    const stage = document.createElement('div'), old = app.cloneNode(false), host = list.cloneNode(false), leaving = [];
-    stage.className = 'm-stage';
-    stage.inert = true;
-    stage.style.height = `${floor}px`;
-    top.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-    old.append(top, host);
-    stage.append(old);
-    if (next !== 'multi-select-mode') before.forEach(box => {
-      if (!box.shown) return;
-      const row = box.node.cloneNode(false), check = box.node.querySelector(':scope>.row-select')?.cloneNode(true);
-      if (!check) return;
-      row.append(check);
-      row.classList.add('m-only-face');
-      row.style.cssText += `;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-      host.append(row);
-      leaving.push(row);
-    });
-    const current = morph = { finish() {
-      if (morph !== current) return;
-      morph = null;
-      moves.forEach(animation => animation.cancel());
-      stage.remove();
-      ['height', 'padding-bottom'].forEach(name => app.querySelector('.journals')?.style.removeProperty(name));
-      showFar();
-      planLater();
-    } };
-    // The list stays where it was scrolled: the browser would shift it while the rows above change.
-    hideFar(true, scrolled);
-    change();
-    if (list.isConnected) list.scrollTop = scrolled;
-    if (!onSummary()) { current.finish(); return; }
-    cancelAnimationFrame(frame);
-    update();
-    document.body.append(stage);
-    const after = measureJournals(app, floor), live = app.querySelector('.journals'), same = [...after].find(([id, box]) => box.shown && before.get(id)?.shown);
-    const shift = same ? before.get(same[0]).top - same[1].top : 0;
-    // Starting higher, it is that much longer meanwhile, or the page would show below it.
-    if (shift < 0) { live.style.height = `${live.offsetHeight - shift}px`; live.style.paddingBottom = `${parseFloat(getComputedStyle(live).paddingBottom) - shift}px`; }
-    play(live, { transform: [`translateY(${shift}px)`, 'none'] }, FOLD);
-    play(top, { opacity: [1, 0] }, { duration: MOTION.base, easing: 'ease-out', fill: 'both' });
-    leaving.forEach(row => {
+  function moveList({ next, page, move: { host, shift, checks } }, play) {
+    play(host, { transform: [`translateY(${shift}px)`, 'none'] }, FOLD);
+    checks.forEach(row => {
       play(row, { transform: ['none', `translateY(${-shift}px)`] }, FOLD);
       checksMove(play, row.firstElementChild, false);
     });
-    after.forEach(box => {
-      if (!box.shown) return;
-      if (next === 'multi-select-mode') checksMove(play, box.node.querySelector(':scope>.row-select'), true);
-      else play(box.node.querySelector('.drag-grip'), { opacity: [0, 1] }, { duration: MOTION.large, easing: 'ease-out', fill: 'backwards' });
-    });
-    moves.push(...reveal());
-    // The first frame is held until it shows. Then each starts afresh (cancel): iPhone Safari left some that only went on
-    // from their pause standing at that frame.
-    moves.forEach(animation => { animation.pause(); animation.currentTime = 0; });
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (morph !== current) return;
-      moves.forEach(animation => { animation.cancel(); animation.play(); });
-      Promise.all(moves.map(animation => animation.finished)).then(current.finish, () => {});
-    }));
+    if (next === 'multi-select-mode') host.querySelectorAll('.journal>.row-select').forEach(check => checksMove(play, check, true));
+    else page.querySelectorAll('.drag-grip').forEach(grip => play(grip, { opacity: [0, 1] }, { duration: MOTION.large, easing: 'ease-out', fill: 'backwards' }));
   }
-  ['touchstart', 'wheel', 'keydown'].forEach(name => app.addEventListener(name, event => { if (event.target.closest?.('.journals')) morph?.finish(); }, { capture: true, passive: true }));
+  ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(name => document.addEventListener(name, event => {
+    // The two that switch the modes finish it themselves: changed under the pointer, they would lose the click.
+    if (!event.target.closest?.(MODE_BUTTONS)) morph?.finish();
+  }, { capture: true, passive: true }));
   window.addEventListener('resize', () => { planLater(); morph?.finish(); });
   function applyClasses() {
     const active = media.matches && onSummary();
@@ -1221,13 +1241,24 @@
     const from = trailing ? text.left : Math.max(text.left, end), to = trailing ? Math.min(text.right, end) : text.right;
     return [(from + to) / 2 - box.left, (text.top + text.bottom) / 2 - box.top, (to - from) / 2 + (trailing ? 8 : 18), (text.bottom - text.top) / 2 + (trailing ? 6 : 12)].map(v => `${Math.round(v)}px`);
   }
-  function shadeBoardText() {
+  // A portrait off the screen is read later, a few at a time: reading them all at once held the board up.
+  let shadeTimer = 0;
+  const shadeBoardText = () => shadeHeads([...app.querySelectorAll('.journals>.journal:not(.m-far) .journal-head')]);
+  function shadeHeads(heads) {
+    clearTimeout(shadeTimer);
     if (!onSummary() || app.matches('.m-sort-mode,.multi-select-mode')) return;
     const range = document.createRange();
     const textBox = node => { range.selectNodeContents(node); return range.getBoundingClientRect(); };
-    app.querySelectorAll('.journals>.journal:not(.m-far) .journal-head').forEach(head => {
+    const later = [];
+    let unread = 3;
+    heads.forEach(head => {
+      if (!head.isConnected) return;
       const name = head.querySelector('h2'), level = head.querySelector('.initial-level'), img = head.querySelector('.journal-portrait img');
       if (!name || !level || !img) return;
+      if (!figureEdges.has(img.currentSrc || img.src)) {
+        const place = img.getBoundingClientRect();
+        if ((place.right < 0 || place.left > innerWidth) && unread-- <= 0) { later.push(head); return; }
+      }
       const figure = figureEdge(img);
       const fades = { name: null, side: null };
       if (figure) {
@@ -1243,6 +1274,7 @@
         if (fade) img.style.setProperty(property, fade[index]); else img.style.removeProperty(property);
       });
     });
+    if (later.length) shadeTimer = setTimeout(() => quietly(() => shadeHeads(later)), 30);
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
   // Leaving step 3 for the upgrade page replaces the board, so read its positions before the page changes.
