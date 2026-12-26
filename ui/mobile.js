@@ -366,6 +366,8 @@
     pin(oldTop, { ...topBox.toJSON(), order: 0 }, 0);
     yield;
     // From one list to the other the page goes under the leaving buttons, as it does when it is the real one.
+    // A copied radio of the same name would take the choice from the real one.
+    [old, page].forEach(copy => copy.querySelectorAll('input[name]').forEach(input => input.removeAttribute('name')));
     stage.append(...relist ? [page, old] : [old, page]);
     host.remove();
     document.body.append(stage);
@@ -381,6 +383,7 @@
     // Above the list, what the change brings in (the count, the buttons, the totals on the way back).
     const tops = widths(page).filter(([, box], index) => box.width && Math.abs((were[index]?.[1].width ?? 0) - box.width) > 1);
     const pictures = () => {
+      stage.querySelectorAll('.touch-pressed').forEach(node => node.classList.remove('touch-pressed'));
       // A copied picture takes iPhone Safari a frame or two to show again.
       const drawn = [...stage.querySelectorAll('img')].map(img => { img.loading = 'eager'; return img.decode().catch(() => {}); });
       const made = { next, old, page, before, after, lines, columns, floor, toList, tops, oldTop, drawn: false };
@@ -454,7 +457,6 @@
     });
     if (cards.length) setCards(cards, true);
   }
-  const MODE_BUTTONS = '[data-mobile-action="sort"],#app [data-action="multi-select"]';
   const PLAN_REST = 400, plans = new Map();
   let planTimer = 0;
   function planFor(next) {
@@ -485,7 +487,7 @@
   // Any change to the page or its scroll makes them again, a short step at a time, once it has rested.
   function planLater() {
     dropPlans();
-    if (!morph && media.matches && onSummary() && motionAllowed()) planTimer = setTimeout(planNext, PLAN_REST);
+    if (!pressing && !morph && media.matches && onSummary() && motionAllowed()) planTimer = setTimeout(planNext, PLAN_REST);
   }
   const canPlan = () => !morph && media.matches && onSummary() && motionAllowed() && !document.hidden && app.querySelector('.journals>.journal') && !document.querySelector('dialog[open]')
     && !typingField() && !app.querySelector(':scope>.journals>.journal.m-far') && getComputedStyle(app).transform === 'none' && !app.getAnimations().length;
@@ -494,25 +496,22 @@
     if (morph || !media.matches || !onSummary()) return;
     const next = nextModes().find(name => !plans.get(name)?.made);
     if (!next) return;
+    if (pressing) return;
     if (!canPlan()) { planTimer = setTimeout(planNext, PLAN_REST); return; }
     if (!plans.has(next)) rememberBoard();
     planStep(planFor(next));
     planTimer = setTimeout(planNext, 30);
   }
   const planWatch = new MutationObserver(records => { if (matters(records)) planLater(); });
-  // Pressed before it is ready, the rest is done while the finger is down.
-  document.addEventListener('pointerdown', event => {
-    const button = event.target.closest?.(MODE_BUTTONS);
-    if (!button) return;
-    const own = button.dataset.mobileAction ? 'm-sort-mode' : 'multi-select-mode';
-    requestAnimationFrame(() => setTimeout(() => {
-      if (!canPlan()) return;
-      const next = nextModes().includes(own) ? own : 'm-board';
-      if (plans.get(next)?.made) return;
-      if (!plans.has(next)) rememberBoard();
-      planWhole(next);
-    }));
-  }, { capture: true, passive: true });
+  // Never under a finger: iPhone Safari takes what appears between a touch and its click for a hover, and drops the click.
+  // What a tap finds undone is done by its click.
+  let pressing = false;
+  document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(planTimer); }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel'].forEach(name => document.addEventListener(name, () => {
+    pressing = false;
+    clearTimeout(planTimer);
+    planTimer = setTimeout(planNext, PLAN_REST);
+  }, { capture: true, passive: true }));
   function morphJournals(change, next) {
     const toList = LISTS.includes(next), listTop = toList && listMode() ? app.querySelector('.journals').scrollTop : 0;
     if (!motionAllowed()) { dropPlans(); hideFar(toList, listTop); change(); setTimeout(showFar, MOTION.base); return; }
@@ -634,9 +633,9 @@
     if (next === 'multi-select-mode') host.querySelectorAll('.journal>.row-select').forEach(check => checksMove(play, check, true));
     else page.querySelectorAll('.drag-grip').forEach(grip => play(grip, { opacity: [0, 1] }, { duration: MOTION.large, easing: 'ease-out', fill: 'backwards' }));
   }
-  ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(name => document.addEventListener(name, event => {
-    // The two that switch the modes finish it themselves: changed under the pointer, they would lose the click.
-    if (!event.target.closest?.(MODE_BUTTONS)) morph?.finish();
+  // A button of the bar or above the list waits for its click: changed under the pointer, it would lose it.
+  ['touchstart', 'pointerdown', 'wheel', 'keydown', 'click'].forEach(name => document.addEventListener(name, event => {
+    if (name === 'click' || !event.target.closest?.('.m-nav,.summary-top')) morph?.finish();
   }, { capture: true, passive: true }));
   window.addEventListener('resize', () => { planLater(); morph?.finish(); });
   function applyClasses() {

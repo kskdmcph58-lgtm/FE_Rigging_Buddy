@@ -1140,6 +1140,9 @@
   .m-stage #app .m-only-face :is(.journal-portrait img,.row-select,.row-select *,.seed-status,.seed-status *,.level-error,.level-error *) { visibility: visible; }
   .m-stage #app:not(.m-flow) .records { overflow: hidden; }
   .m-morphing body>#app :is(.journals,.summary-top) { opacity: .001; }
+  /* Only the button both states have answers meanwhile: the rest may stand under another one's copy. */
+  .m-morphing body>#app .summary-top { pointer-events: none; }
+  .m-morphing body>#app .summary-top [data-action="multi-select"] { pointer-events: auto; }
   /* iPhone Safari drew the portraits' background brighter while a column was a layer of its own. */
   @supports (-webkit-touch-callout: none) {
     #app:is(.m-board,.m-sort-mode,.multi-select-mode) .journal { isolation: isolate; }
