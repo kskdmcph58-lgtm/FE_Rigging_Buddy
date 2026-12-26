@@ -899,7 +899,39 @@
     requestAnimationFrame(() => requestAnimationFrame(() =>
       cover.animate({ opacity: [1, 0] }, { duration: MOTION.medium, easing: 'ease-out', fill: 'forwards' }).finished.then(remove, remove)));
   }
+  /* iPhone Safari colours the status bar, and the strip behind its bar under a modal dialog, from the fixed box it finds
+     along that edge; a dialog's ::backdrop is not one. A strip in the dialog carries the darkened page colour, clipped
+     to its (absent) text, so it covers nothing itself. */
+  function addEdge(host, name) {
+    const edge = document.createElement('div');
+    edge.className = `m-edge ${name}`;
+    edge.setAttribute('aria-hidden', 'true');
+    host.append(edge);
+    return edge;
+  }
+  /* Safari also lays a band of colour over the bottom of the page while a modal dialog is open, and drops it as suddenly.
+     So over the board the sheet is no modal: the page darkens under a cover of its own, down behind the bar, and takes
+     no taps or focus until the sheet has gone. Returns what undoes it, the cover fading first. */
+  function dimPage(dialog) {
+    const held = [...document.body.children].filter(node => node !== dialog && !node.inert && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName));
+    held.forEach(node => { node.inert = true; });
+    const cover = document.createElement('div');
+    cover.className = 'm-sheet-cover';
+    cover.setAttribute('aria-hidden', 'true');
+    dialog.before(cover);
+    const edge = addEdge(document.body, 'm-edge-top');
+    let lit = false;
+    const light = () => { if (lit) return; lit = true; edge.remove(); cover.classList.add('is-leaving'); setTimeout(() => cover.remove(), 240); };
+    return { light, free() { held.forEach(node => { node.inert = false; }); light(); } };
+  }
   if (BOARD_BLEED) {
+    new MutationObserver(records => records.forEach(({ target: dialog }) => {
+      if (dialog.localName !== 'dialog' || !media.matches) return;
+      dialog.querySelectorAll(':scope>.m-edge').forEach(edge => edge.remove());
+      if (!dialog.matches('[open]:modal')) return;
+      addEdge(dialog, 'm-edge-top');
+      if (!dialog.matches('.m-sheet') && dialog.offsetWidth < window.innerWidth - 2) addEdge(dialog, 'm-edge-bottom');
+    })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
     document.addEventListener('focusin', () => { if (!typing && typingField()) { typing = true; root.classList.add('m-typing'); watchKeyboard(); } });
     const moved = () => { windowMoved = performance.now(); };
     window.addEventListener('resize', moved);
@@ -1023,13 +1055,14 @@
     dialog.className = 'app-dialog m-sheet';
     dialog.setAttribute('aria-label', label);
     dialog.innerHTML = `<div class="m-sheet-body"><div class="m-sheet-groups">${groups.map((items, group) => `<div class="m-sheet-group">${items.map((item, index) => `<button type="button" class="${item.danger ? 'danger-text' : ''}" data-sheet="${group}:${index}" ${item.disabled ? 'disabled' : ''}>${escapeValue(item.label)}</button>`).join('')}</div>`).join('')}</div><footer><button type="button" data-sheet-close autofocus>取消</button></footer></div><div class="m-sheet-edge" aria-hidden="true"></div>`;
-    let chosen = null, leaving = false;
+    let chosen = null, leaving = false, dimmed = null;
     /* Cancelling leaves the way the sheet came in (HIG Motion: dismiss along the axis of the reveal): it slides
        back down while the dimming fades, then closes. Choosing an action closes at once, so that action's own
        dialog or file picker opens inside the same tap. */
     const dismiss = () => {
       if (leaving) return;
       leaving = true;
+      dimmed?.light();
       if (!motionAllowed()) { dialog.close(); return; }
       dialog.classList.add('m-sheet-leaving');
       const body = dialog.querySelector('.m-sheet-body');
@@ -1053,11 +1086,20 @@
       else if (event.target === dialog) dismiss();
     });
     dialog.addEventListener('close', () => {
+      dimmed?.free();
+      document.removeEventListener('keydown', onEscape, true);
       retireDialog(dialog);
       if (!chosen && trigger?.isConnected) trigger.focus({ preventScroll: true });
     }, { once: true });
+    const onEscape = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss(); } };
+    const inPage = onSummary() && boardBleed() > 0 && !document.querySelector('dialog[open]');
     document.body.append(dialog);
-    dialog.showModal();
+    if (!inPage) { dialog.showModal(); return; }
+    dialog.classList.add('m-sheet-in-page');
+    dialog.setAttribute('aria-modal', 'true');
+    dimmed = dimPage(dialog);
+    document.addEventListener('keydown', onEscape, true);
+    dialog.show();
   }
   window.openActionSheet = openActionSheet;
   // The slot rows stay in the desktop menu: in the shell, slots are switched in the manager (存档).
