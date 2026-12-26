@@ -287,6 +287,8 @@ function sizePendingCards() {
   const card = find();
   if (!card) return;
   const height = `${card.getBoundingClientRect().height}px`;
+  // The phone's list modes hide the cards: the board's height is kept for the way back.
+  if (height === '0px') return;
   if (app.style.getPropertyValue('--pending-card-height') !== height) app.style.setProperty('--pending-card-height', height);
 }
 // A rail's cards inside a region with their boxes. They run in reading order, so the first one reaching into it is
