@@ -226,7 +226,7 @@
 
   /* ---------- Step 3: board and list modes ---------- */
   function setSortMode(on) {
-    if (on === sortWanted) return;
+    if (on === sortWanted || !onSummary()) return;
     morph?.finish();
     sortWanted = on;
     rememberBoard();
