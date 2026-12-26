@@ -293,6 +293,8 @@
   html.m-under-status { --m-bar: 33px; }
   html.m-under-status .m-nav-bar { padding-bottom: 11px; }
   html.m-under-status .m-nav-title { top: 11px; }
+  /* Taps reach down to the controls below the bar: above it the status bar takes them. */
+  html.m-under-status .m-nav-button::before { content: ''; position: absolute; inset: 0 0 -4px; }
   .m-nav-leading, .m-nav-trailing {
     position: relative;
     z-index: 1;
