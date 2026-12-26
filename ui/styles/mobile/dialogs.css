@@ -391,8 +391,8 @@
 /* The expectation editor packs several buttons into each condition: they are drawn 28px high, and each still takes
    taps over 44px. The rows are 44px apart, so neighbouring areas meet without overlapping. */
 @media (width < 1750px) {
-  .editor-dialog :is([data-rule-editor], .expectation-tool-actions) button { min-height: 28px; padding: 3px 8px; }
-  .editor-dialog :is([data-rule-editor], .expectation-tool-actions) button::after { inset: -9px -5px; }
+  .editor-dialog :is([data-rule-editor], .expectation-tool-actions) button { position: relative; min-height: 28px; padding: 3px 8px; }
+  .editor-dialog :is([data-rule-editor], .expectation-tool-actions) button::after { content: ''; position: absolute; inset: -9px -5px; }
   .editor-dialog .select-trigger { gap: 6px; }
   .editor-dialog .expectation-tool-actions > button { width: 44px; }
   .editor-dialog .rule-empty > button { min-height: 32px; padding-inline: 12px; }
