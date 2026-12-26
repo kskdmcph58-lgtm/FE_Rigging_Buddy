@@ -62,20 +62,26 @@
      top it is short by the status bar at most, and the bar keeps its height, as in every other browser. */
   const NOTCHED = [812, 844, 896, 926];
   const phoneSafari = /iPhone/.test(navigator.userAgent) && /Version\/[\d.]+ .*Safari\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|GSA\//.test(navigator.userAgent);
-  function fitStatusBar() {
-    if (!phoneSafari) return;
-    const { width, height } = screen, root = document.documentElement;
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:absolute;top:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
-    root.append(probe);
-    const tallest = probe.getBoundingClientRect().height;
-    probe.remove();
+  function fitStatusBar(tall) {
+    const { width, height } = screen, { classList } = document.documentElement;
+    const tallest = tall.getBoundingClientRect().height;
     const under = height >= 812 && window.innerWidth === width && tallest > height / 2 && tallest <= height - 80;
-    root.classList.toggle('m-under-status', under);
-    root.classList.toggle('m-under-notch', under && NOTCHED.includes(height));
+    if (classList.contains('m-under-status') === under) return;
+    classList.toggle('m-under-status', under);
+    classList.toggle('m-under-notch', under && NOTCHED.includes(height));
+    // The board takes the height the bar gives up.
+    if (nav) schedule();
   }
-  fitStatusBar();
-  window.addEventListener('resize', fitStatusBar);
+  if (phoneSafari) {
+    // Stays in the page: 100lvh follows a moved address bar late, after the window's last resize.
+    const tall = document.createElement('div');
+    tall.setAttribute('aria-hidden', 'true');
+    tall.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+    document.body.append(tall);
+    fitStatusBar(tall);
+    new ResizeObserver(() => fitStatusBar(tall)).observe(tall);
+    window.addEventListener('resize', () => fitStatusBar(tall));
+  }
   function buildNav() {
     if (nav) return;
     nav = document.createElement('div');
