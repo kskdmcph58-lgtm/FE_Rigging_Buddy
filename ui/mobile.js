@@ -1099,7 +1099,11 @@
     dialog.setAttribute('aria-modal', 'true');
     dimmed = dimPage(dialog);
     document.addEventListener('keydown', onEscape, true);
+    // show() would focus a button still below the window, and scroll the page to it.
+    dialog.inert = true;
     dialog.show();
+    dialog.inert = false;
+    dialog.querySelector('[data-sheet-close]').focus({ preventScroll: true });
   }
   window.openActionSheet = openActionSheet;
   // The slot rows stay in the desktop menu: in the shell, slots are switched in the manager (存档).
