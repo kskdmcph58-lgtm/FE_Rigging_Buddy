@@ -354,6 +354,9 @@ function refreshSelectionToolbar(scope, on, size) {
     const remove = toolbar.querySelector('[data-action="delete-selected-characters"]');
     const clear = toolbar.querySelector('[data-action="clear-selected-records"]');
     if (!toggle || !actions) return;
+    // Taken out and put back, a pressed button would lose its click.
+    const order = (compactSelectionToolbar.matches ? [toggle, count, clear, remove, actions] : [actions, clear, remove, count, toggle]).filter(Boolean);
+    if (order.every((node, index) => toolbar.children[index] === node)) return;
     if (!compactSelectionToolbar.matches) {
       toolbar.prepend(actions);
       if (remove) toolbar.insertBefore(remove, count);
