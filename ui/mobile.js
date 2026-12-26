@@ -637,11 +637,11 @@
   ['touchstart', 'pointerdown', 'wheel', 'keydown', 'click'].forEach(name => document.addEventListener(name, event => {
     if (name === 'click' || !event.target.closest?.('.m-nav,.summary-top')) morph?.finish();
   }, { capture: true, passive: true }));
-  // Pressed while the copies move, such a button acts as the finger lifts: iPhone Safari takes what fades in meanwhile for a
-  // hover, and no click follows.
+  // On touch such a button acts as the finger lifts: while the copies move, or cards come back a few a frame, iPhone Safari
+  // takes what appears for a hover, and no click follows.
   let pressed = null;
   document.addEventListener('touchstart', event => {
-    const button = morph && event.touches.length === 1 && event.target.closest?.('.m-nav button,.summary-top button'), { clientX: x, clientY: y } = event.touches[0];
+    const button = media.matches && onSummary() && event.touches.length === 1 && event.target.closest?.('.m-nav button,.summary-top button'), { clientX: x, clientY: y } = event.touches[0];
     pressed = button ? { button, x, y } : null;
   }, { capture: true, passive: true });
   document.addEventListener('touchmove', event => {
