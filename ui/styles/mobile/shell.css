@@ -267,7 +267,8 @@
     height: auto;
     padding: var(--m-safe-top) calc(8px + env(safe-area-inset-right, 0px)) 0 calc(8px + env(safe-area-inset-left, 0px));
     border-bottom: .5px solid transparent;
-    background: var(--m-chrome);
+    /* Solid at the top: Safari fills the strip behind the status bar with the bar's colour alone, not what shows through it. */
+    background: linear-gradient(var(--bg) var(--m-safe-top), transparent) var(--m-chrome);
     -webkit-backdrop-filter: saturate(1.6) blur(20px);
     backdrop-filter: saturate(1.6) blur(20px);
     transition: border-color var(--motion-base, 160ms) ease;

@@ -565,24 +565,25 @@
     -webkit-backdrop-filter: saturate(1.6) blur(20px);
     backdrop-filter: saturate(1.6) blur(20px);
     box-shadow: 0 12px 24px #0004;
-    opacity: 0;
-    clip-path: inset(0 -32px 100%);
+    /* Slides out from under the bar and back up: what is still above the bar's lower edge is cut off. */
+    transform: translateY(-100%);
+    clip-path: inset(100% -32px 0);
     pointer-events: none;
-    /* Unrolls evenly: --ease-standard has it nearly open within two frames, which reads as no motion at all. */
-    transition: opacity var(--motion-large) ease-out,
+    /* Evenly: --ease-standard has it nearly open within two frames, which reads as no motion at all. */
+    transition: transform var(--motion-large) cubic-bezier(.4,0,.1,1),
       clip-path var(--motion-large) cubic-bezier(.4,0,.1,1),
       display var(--motion-large) allow-discrete;
   }
   #app.summary-page.m-settings-open .summary-top>.m-settings {
     display: grid;
-    opacity: 1;
+    transform: none;
     clip-path: inset(0 -32px -32px);
     pointer-events: auto;
   }
   @starting-style {
     #app.summary-page.m-settings-open.m-settings-entering .summary-top>.m-settings {
-      opacity: 0;
-      clip-path: inset(0 -32px 100%);
+      transform: translateY(-100%);
+      clip-path: inset(100% -32px 0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
