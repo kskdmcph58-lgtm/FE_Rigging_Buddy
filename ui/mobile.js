@@ -173,28 +173,31 @@
     layoutTitle();
   }
   // Like UINavigationBar: the title stays centred while it clears the bar items, slides toward the wider
-  // side when it does not, and truncates only when even the gap between the items is too narrow.
-  function titleSpan(bar, leading, trailing, need) {
+  // side when it does not, and truncates only when even the gap between the items is too narrow. The brand's star
+  // hangs to the left of the name (star: its width and gap), and the name alone is what is centred.
+  function titleSpan(bar, leading, trailing, need, star = 0) {
     const box = bar.getBoundingClientRect();
     const edge = (host, side) => {
       const items = [...host.children].map(item => item.getBoundingClientRect()).filter(r => r.width);
       if (!items.length) return side === 'left' ? 0 : box.width;
       return side === 'left' ? Math.max(...items.map(r => r.right)) - box.left : Math.min(...items.map(r => r.left)) - box.left;
     };
-    const start = edge(leading, 'left') + 8, end = edge(trailing, 'right') - 8, room = Math.max(0, end - start);
+    // Clear of what is drawn: a button's own padding (8px beside a word, more beside an icon) counts as part of the gap.
+    const icon = trailing.querySelector('.icon'), inside = icon ? Math.max(0, icon.offsetWidth - 22) / 2 : 8;
+    const start = edge(leading, 'left') + (leading.childElementCount ? -2 : 8), end = edge(trailing, 'right') + inside - 8, room = Math.max(0, end - start);
     const half = Math.min(need, room) / 2;
-    return { start, end, room, half, left: Math.min(Math.max(box.width / 2, start + half), end - half) };
+    return { start, end, room, half, left: Math.min(Math.max((box.width - star) / 2, start + half), end - half) };
   }
   /* Where the brand sits on step 3 at this width. Steps 1 and 2 put it in the same place, so it does not move
      between pages when step 3's bar items push it off centre. Measured on a hidden copy of step 3's bar, as
      wide as the window (step 3 never scrolls the page, so it has no page scrollbar), in window coordinates. */
-  function summaryBrandCenter(need) {
+  function summaryBrandCenter(need, star) {
     const probe = document.createElement('div');
     probe.className = 'm-nav';
     probe.setAttribute('aria-hidden', 'true');
     // Same insets as the real bar inside the header (the header's padding and safe areas).
     const real = nav.querySelector('.m-nav-bar').getBoundingClientRect(), outer = header.getBoundingClientRect();
-    probe.style.cssText = `position:fixed;top:0;left:0;box-sizing:border-box;width:${window.innerWidth}px;padding:0 ${outer.right - real.right}px 0 ${real.left - outer.left}px;visibility:hidden;pointer-events:none`;
+    probe.style.cssText = `position:fixed;top:0;left:0;box-sizing:border-box;width:100vw;padding:0 ${outer.right - real.right}px 0 ${real.left - outer.left}px;visibility:hidden;pointer-events:none`;
     const bar = document.createElement('div');
     bar.className = 'm-nav-bar';
     const leading = document.createElement('div'), trailing = document.createElement('div');
@@ -204,7 +207,7 @@
     bar.append(leading, trailing);
     probe.append(bar);
     header.append(probe);
-    const center = bar.getBoundingClientRect().left + titleSpan(bar, leading, trailing, need).left;
+    const center = bar.getBoundingClientRect().left + titleSpan(bar, leading, trailing, need, star).left;
     probe.remove();
     return center;
   }
@@ -213,11 +216,12 @@
     const bar = nav.querySelector('.m-nav-bar'), title = nav.querySelector('.m-nav-title');
     if (!bar.getBoundingClientRect().width) return;
     title.style.maxWidth = 'none';
-    const need = title.scrollWidth;
-    const span = titleSpan(bar, nav.querySelector('.m-nav-leading'), nav.querySelector('.m-nav-trailing'), need);
+    const need = title.scrollWidth, brand = title.querySelector('.m-nav-brand');
+    const star = brand ? brand.querySelector('svg').getBoundingClientRect().width + parseFloat(getComputedStyle(brand).columnGap) : 0;
+    const span = titleSpan(bar, nav.querySelector('.m-nav-leading'), nav.querySelector('.m-nav-trailing'), need, star);
     let left = span.left;
-    if (page !== 'summary' && title.querySelector('.m-nav-brand')) {
-      const own = summaryBrandCenter(need) - bar.getBoundingClientRect().left;
+    if (page !== 'summary' && brand) {
+      const own = summaryBrandCenter(need, star) - bar.getBoundingClientRect().left;
       left = Math.min(Math.max(own, span.start + span.half), span.end - span.half);
     }
     title.style.left = `${left}px`;
