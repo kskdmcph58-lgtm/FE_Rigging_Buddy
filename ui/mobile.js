@@ -1229,8 +1229,8 @@
     figureEdges.set(src, figure);
     return figure;
   }
-  // The fade behind one block of text: an ellipse over its covered part, wider and taller than it so it is gradual;
-  // less so on the trailing side, where the face is close.
+  // The fade behind one block of text: an ellipse over its covered part, a little wider and taller than it so it is
+  // gradual, but no further: the face is close.
   function textFade(figure, box, text, trailing) {
     const scale = figure.height / box.height;
     const top = Math.max(0, Math.floor((text.top - box.top) * scale)), bottom = Math.min(figure.height, Math.ceil((text.bottom - box.top) * scale));
@@ -1239,7 +1239,7 @@
     const end = box.left + edge / scale;
     if (trailing ? end <= text.left + 2 : end >= text.right - 2) return null;
     const from = trailing ? text.left : Math.max(text.left, end), to = trailing ? Math.min(text.right, end) : text.right;
-    return [(from + to) / 2 - box.left, (text.top + text.bottom) / 2 - box.top, (to - from) / 2 + (trailing ? 8 : 18), (text.bottom - text.top) / 2 + (trailing ? 6 : 12)].map(v => `${Math.round(v)}px`);
+    return [(from + to) / 2 - box.left, (text.top + text.bottom) / 2 - box.top, (to - from) / 2 + 10, (text.bottom - text.top) / 2 + 7].map(v => `${Math.round(v)}px`);
   }
   // A portrait off the screen is read later, a few at a time: reading them all at once held the board up.
   let shadeTimer = 0;
@@ -1260,17 +1260,17 @@
         if ((place.right < 0 || place.left > innerWidth) && unread-- <= 0) { later.push(head); return; }
       }
       const figure = figureEdge(img);
-      const fades = { name: null, side: null };
+      // One fade a line: 属性期望 is shorter than the level under it, and one over both reached the face beside it.
+      const fades = { name: null, level: null, goal: null };
       if (figure) {
-        const box = img.getBoundingClientRect();
+        const box = img.getBoundingClientRect(), goal = head.querySelector('.expectation-link:not([aria-hidden])');
         fades.name = textFade(figure, box, textBox(name), false);
-        const side = [level, head.querySelector('.expectation-link:not([aria-hidden])')].filter(Boolean).map(textBox);
-        const edge = (pick, key) => pick(...side.map(text => text[key]));
-        fades.side = textFade(figure, box, { left: edge(Math.min, 'left'), right: edge(Math.max, 'right'), top: edge(Math.min, 'top'), bottom: edge(Math.max, 'bottom') }, true);
+        fades.level = textFade(figure, box, textBox(level), true);
+        if (goal) fades.goal = textFade(figure, box, textBox(goal), true);
       }
-      img.classList.toggle('m-text-fade', !!(fades.name || fades.side));
-      for (const [side, fade] of Object.entries(fades)) ['x', 'y', 'rx', 'ry'].forEach((key, index) => {
-        const property = `--m-${side}-${key}`;
+      img.classList.toggle('m-text-fade', Object.values(fades).some(Boolean));
+      for (const [line, fade] of Object.entries(fades)) ['x', 'y', 'rx', 'ry'].forEach((key, index) => {
+        const property = `--m-${line}-${key}`;
         if (fade) img.style.setProperty(property, fade[index]); else img.style.removeProperty(property);
       });
     });

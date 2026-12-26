@@ -788,16 +788,18 @@
   }
   /* Where the name, or the level and 属性期望, run over the figure, the figure itself fades out behind them, softly,
      the way the portrait's own edges fade into the band; nothing dark is laid over it. ui/mobile.js places the fades
-     (in the image's box); a side without one keeps the far-off default. */
+     (in the image's box), one a line; a line without one keeps the far-off default. */
   #app.summary-page.m-board .journal-head .journal-portrait img.m-text-fade {
     --m-fade-stops: rgb(0 0 0 / .12), rgb(0 0 0 / .45) 45%, #000 100%;
     -webkit-mask-image:
       radial-gradient(var(--m-name-rx, 1px) var(--m-name-ry, 1px) at var(--m-name-x, -99px) var(--m-name-y, 0px), var(--m-fade-stops)),
-      radial-gradient(var(--m-side-rx, 1px) var(--m-side-ry, 1px) at var(--m-side-x, -99px) var(--m-side-y, 0px), var(--m-fade-stops));
+      radial-gradient(var(--m-level-rx, 1px) var(--m-level-ry, 1px) at var(--m-level-x, -99px) var(--m-level-y, 0px), var(--m-fade-stops)),
+      radial-gradient(var(--m-goal-rx, 1px) var(--m-goal-ry, 1px) at var(--m-goal-x, -99px) var(--m-goal-y, 0px), var(--m-fade-stops));
     -webkit-mask-composite: source-in;
     mask-image:
       radial-gradient(var(--m-name-rx, 1px) var(--m-name-ry, 1px) at var(--m-name-x, -99px) var(--m-name-y, 0px), var(--m-fade-stops)),
-      radial-gradient(var(--m-side-rx, 1px) var(--m-side-ry, 1px) at var(--m-side-x, -99px) var(--m-side-y, 0px), var(--m-fade-stops));
+      radial-gradient(var(--m-level-rx, 1px) var(--m-level-ry, 1px) at var(--m-level-x, -99px) var(--m-level-y, 0px), var(--m-fade-stops)),
+      radial-gradient(var(--m-goal-rx, 1px) var(--m-goal-ry, 1px) at var(--m-goal-x, -99px) var(--m-goal-y, 0px), var(--m-fade-stops));
     mask-composite: intersect;
   }
   #app.summary-page.m-board .journal-head p.initial-level {
