@@ -920,14 +920,33 @@
      behind the bar, and takes no taps or focus until they have gone. A question asked from 更多 takes its cover over. */
   let dimmed = null;
   const overBoard = () => onSummary() && boardBleed() > 0 && !document.querySelector('dialog[open]');
-  function lightPage(dialog, quick) {
+  function lightPage(dialog) {
     if (dimmed?.dialog !== dialog || !dimmed.cover) return;
     const { cover, edge } = dimmed;
     dimmed.cover = null;
     edge.remove();
-    cover.classList.toggle('is-quick', quick);
+    if (cover.contains(dialog)) { cover.remove(); return; }
     cover.classList.add('is-leaving');
     setTimeout(() => cover.remove(), 240);
+  }
+  /* A question stands in the cover, so the two fade as one: Safari starts or paints two fades out of step. Its result is
+     given once they have gone. */
+  function fadeWithCover(dialog) {
+    const { cover, edge } = dimmed, close = dialog.close.bind(dialog);
+    let leaving = false;
+    cover.append(dialog);
+    dialog.close = (...args) => {
+      if (leaving) return;
+      if (!dialog.open || !motionAllowed()) { close(...args); return; }
+      leaving = true;
+      dialog.inert = true;
+      dialog.classList.add('m-sheet-leaving');
+      edge.remove();
+      const finish = () => { if (dialog.open) close(...args); };
+      const [fade] = playOncePainted([cover.animate({ opacity: [1, 0] }, { duration: MOTION.fast, fill: 'forwards' })]);
+      fade.finished.then(finish, finish);
+      setTimeout(finish, 400);
+    };
   }
   function showInPage(dialog, focus, escape) {
     const back = document.activeElement;
@@ -935,12 +954,11 @@
     else {
       const cover = document.createElement('div');
       cover.className = 'm-sheet-cover';
-      cover.setAttribute('aria-hidden', 'true');
       document.body.append(cover);
       dimmed = { dialog, cover, edge: addEdge(document.body, 'm-edge-top'), held: dimmed?.held || [] };
     }
     for (const node of document.body.children) {
-      if (node === dialog || node.inert || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName)) continue;
+      if (node === dialog || node === dimmed.cover || node.inert || /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.tagName)) continue;
       node.inert = true;
       dimmed.held.push(node);
     }
@@ -950,13 +968,14 @@
     dialog.addEventListener('close', () => {
       document.removeEventListener('keydown', onEscape, true);
       if (dimmed?.dialog !== dialog) return;
-      lightPage(dialog, true);
+      lightPage(dialog);
       dimmed.held.forEach(node => { node.inert = false; });
       dimmed = null;
       if (back?.isConnected && back !== document.body && document.activeElement === document.body) back.focus({ preventScroll: true });
     }, { once: true, capture: true });
     dialog.classList.add('m-in-page');
     dialog.setAttribute('aria-modal', 'true');
+    if (!dialog.matches('.m-sheet')) fadeWithCover(dialog);
     // show() would focus a button still below the window, and scroll the page to it.
     dialog.inert = true;
     dialog.show();
@@ -1107,7 +1126,7 @@
     const dismiss = () => {
       if (leaving) return;
       leaving = true;
-      lightPage(dialog, false);
+      lightPage(dialog);
       if (!motionAllowed()) { dialog.close(); return; }
       dialog.classList.add('m-sheet-leaving');
       const body = dialog.querySelector('.m-sheet-body');
