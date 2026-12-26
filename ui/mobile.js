@@ -56,6 +56,26 @@
   const listMode = () => sortMode || app.classList.contains('multi-select-mode');
 
   /* ---------- Navigation bar ---------- */
+  /* iPhone Safari with its address bar at the bottom starts the page right under the status bar, already 11px clear of
+     the Dynamic Island (13px of a notch): the bar is lower there (mobile/shell.css), its icons as far from the island as
+     from the line under them. With the address bar on top, 100lvh is the whole screen, and the bar keeps its height,
+     as in every other browser. */
+  const NOTCHED = [812, 844, 896, 926];
+  const phoneSafari = /iPhone/.test(navigator.userAgent) && /Version\/[\d.]+ .*Safari\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|GSA\//.test(navigator.userAgent);
+  function fitStatusBar() {
+    if (!phoneSafari) return;
+    const { width, height } = screen, root = document.documentElement;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;top:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+    root.append(probe);
+    const tallest = probe.getBoundingClientRect().height;
+    probe.remove();
+    const under = height >= 812 && window.innerWidth === width && tallest > height / 2 && tallest <= height - 80;
+    root.classList.toggle('m-under-status', under);
+    root.classList.toggle('m-under-notch', under && NOTCHED.includes(height));
+  }
+  fitStatusBar();
+  window.addEventListener('resize', fitStatusBar);
   function buildNav() {
     if (nav) return;
     nav = document.createElement('div');
