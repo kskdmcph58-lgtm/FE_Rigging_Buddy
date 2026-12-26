@@ -58,8 +58,8 @@
   /* ---------- Navigation bar ---------- */
   /* iPhone Safari with its address bar at the bottom starts the page right under the status bar, already 11px clear of
      the Dynamic Island (13px of a notch): the bar is lower there (mobile/shell.css), its icons as far from the island as
-     from the line under them. With the address bar on top, 100lvh is the whole screen, and the bar keeps its height,
-     as in every other browser. */
+     from the line under them. 100lvh is then over 100px short of the screen; with the address bar on
+     top it is short by the status bar at most, and the bar keeps its height, as in every other browser. */
   const NOTCHED = [812, 844, 896, 926];
   const phoneSafari = /iPhone/.test(navigator.userAgent) && /Version\/[\d.]+ .*Safari\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPT\/|OPiOS|DuckDuckGo|GSA\//.test(navigator.userAgent);
   function fitStatusBar() {
