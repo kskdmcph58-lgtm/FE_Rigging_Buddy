@@ -352,16 +352,30 @@
         face: face?.width ? { left: face.left - aside - box.left, top: face.top - box.top, width: face.width, height: face.height } : null }];
     }));
   }
+  // The cards above the view leave one box of their height.
+  function copyRail(rail, scrolled) {
+    const copy = rail.cloneNode(false), parts = [...rail.children], cards = parts.filter(part => part.matches('.record-chip'));
+    const pitch = (parseFloat(app.style.getPropertyValue('--pending-card-height')) || 112) + 8;
+    const first = Math.max(0, Math.floor(scrolled / pitch) - 1), last = first + Math.ceil(innerHeight / pitch) + 2;
+    const gone = new Set([...cards.slice(0, first), ...cards.slice(last)]);
+    if (first && cards.length > first) {
+      const room = document.createElement('div');
+      room.style.cssText = `flex:none;height:${first * pitch - 8}px`;
+      copy.append(room);
+    }
+    copy.append(...parts.filter(part => !gone.has(part)).map(part => part.cloneNode(true)));
+    return copy;
+  }
   function copyJournal(node, whole) {
-    const copy = node.cloneNode(whole);
-    // A row shows no cards: they are not even copied.
-    if (!whole) copy.append(...[...node.children].filter(part => !part.matches('.records,.journal-actions')).map(part => part.cloneNode(true)));
+    const copy = node.cloneNode(false);
+    // A row shows no cards: they are not even copied. A column's are, as far as they are in view.
+    copy.append(...[...node.children].filter(part => whole || !part.matches('.records,.journal-actions')).map(part => part.matches('.records') ? copyRail(part, columnScroll.get(node.dataset.sortId) || 0) : part.cloneNode(true)));
     copy.classList.remove('m-far');
     return copy;
   }
   /* The whole motion is laid out before the page changes: what is on screen is copied, and where everybody goes is read
      off a copy of the page in its next state (next: the class of that state). It is done unseen while the page rests, so
-     that a tap finds the copies drawn and the motion starts at once. */
+     that a tap finds the copies laid out and only has to paint them. */
   function* planMorph(next, stage) {
     const toList = LISTS.includes(next), floor = innerHeight + boardBleed();
     const list = app.querySelector('.journals'), journals = [...list.querySelectorAll(':scope>.journal')];
@@ -532,11 +546,6 @@
     planStep(planFor(next));
     planTimer = setTimeout(planNext, 30);
   }
-  // Under a dialog the copies only take graphics memory, and a phone short of it leaves parts of the sheet undrawn.
-  // They are made again once it has gone.
-  new MutationObserver(records => {
-    if (plans.size && records.some(({ target }) => target.localName === 'dialog' && target.open)) planLater();
-  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   const planWatch = new MutationObserver(records => { if (matters(records)) planLater(); });
   // Never under a finger: iPhone Safari takes what appears between a touch and its click for a hover, and drops the click.
   // What a tap finds undone is done by its click.
