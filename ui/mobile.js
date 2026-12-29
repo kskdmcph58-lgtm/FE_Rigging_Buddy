@@ -532,6 +532,11 @@
     planStep(planFor(next));
     planTimer = setTimeout(planNext, 30);
   }
+  // Under a dialog the copies only take graphics memory, and a phone short of it leaves parts of the sheet undrawn.
+  // They are made again once it has gone.
+  new MutationObserver(records => {
+    if (plans.size && records.some(({ target }) => target.localName === 'dialog' && target.open)) planLater();
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   const planWatch = new MutationObserver(records => { if (matters(records)) planLater(); });
   // Never under a finger: iPhone Safari takes what appears between a touch and its click for a hover, and drops the click.
   // What a tap finds undone is done by its click.
